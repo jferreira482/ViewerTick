@@ -16,7 +16,7 @@ Free, for Windows 10 and 11, one small file, nothing to install. In English and 
 
 | Part | State |
 |---|---|
-| OBS and vMix | Used with both, in an earlier version with the same method |
+| OBS and vMix | Tested with both |
 | Reading YouTube | Used with a real stream |
 | Clock | **Not tested on a real clock yet**, only with a pretend one |
 
