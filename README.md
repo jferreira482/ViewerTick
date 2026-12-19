@@ -6,6 +6,8 @@ Shows how many people are watching your YouTube live stream, right now, in three
 - on a big panel that only you see;
 - on an **Ulanzi TC001** pixel clock running [AWTRIX 3](https://github.com/Blueforcer/awtrix3).
 
+No more "how many people are watching?" every five minutes =)
+
 Free, for Windows 10 and 11, one small file, nothing to install. In English and Portuguese. [Português, mais abaixo](#português).
 
 <p><img src="docs/window.png" width="420" alt="ViewerTick window with 139 people watching, the channel, the key, the clock and the OBS and vMix options"></p>
@@ -77,7 +79,7 @@ With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first
 
 ## Português
 
-Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX 3. Gratuito, para Windows 10 e 11, sem instalação.
+Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows 10 e 11, sem instalação.
 
 **É uma versão beta.** O relógio ainda não foi testado a sério, só com um simulado.
 
