@@ -1,0 +1,27 @@
+# Builds ViewerTick.exe from the source, tests it and publishes it when a version tag (v0.9-beta, v1.0...) is pushed
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src\build.ps1 -Tests
+          if (-not (Test-Path ViewerTick.exe)) { throw 'ViewerTick.exe was not built' }
+          Start-Process node -ArgumentList 'fake.js','60000' -WorkingDirectory tests -WindowStyle Hidden
+          Start-Sleep 3
+          & .\tests\tests.exe
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          Get-FileHash ViewerTick.exe
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" ViewerTick.exe --title "ViewerTick ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md --verify-tag

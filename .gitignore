@@ -1,0 +1,4 @@
+build/
+ViewerTick.exe
+tests/tests.exe
+tests/clock.log
