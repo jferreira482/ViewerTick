@@ -4,7 +4,7 @@ Shows how many people are watching your YouTube live stream, right now, in three
 
 - on the picture, in **OBS** and **vMix**;
 - on a big panel that only you see;
-- on an **Ulanzi TC001** pixel clock running [AWTRIX 3](https://github.com/Blueforcer/awtrix3).
+- on an **Ulanzi TC001** pixel clock running [AWTRIX NG](https://github.com/Blueforcer/awtrix-ng) or [AWTRIX 3](https://github.com/Blueforcer/awtrix3).
 
 No more "how many people are watching?" every five minutes =)
 
@@ -73,7 +73,7 @@ Other software can read `http://127.0.0.1:48765/data.json`.
 
 ### Clock
 
-Install AWTRIX 3 on the clock and put it on the same network as your computer or phone. Press **Find**, then **Test**. The number leaves the clock when you stop or close ViewerTick.
+Install AWTRIX NG or AWTRIX 3 on the clock and put it on the same network as your computer or phone. Press **Find**, then **Test**. The number leaves the clock when you stop or close ViewerTick.
 
 ## Privacy
 
@@ -99,7 +99,7 @@ With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first
 
 ## Português
 
-Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows, Mac e Android.
+Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX NG ou o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows, Mac e Android.
 
 **É uma versão beta.** O relógio ainda não foi testado a sério, só com um simulado. As apps de Mac e Android são novas e ainda não foram experimentadas em aparelhos reais.
 
@@ -115,6 +115,6 @@ Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS*
 
 **Android:** serve para o relógio e para ver o número em ecrã inteiro. Não manda o número para o OBS. Em diretos longos, deixe o telemóvel a carregar com a app aberta.
 
-**Relógio:** tem de estar na mesma rede do PC, Mac ou telemóvel. Carregue em **Procurar** e depois em **Testar**.
+**Relógio:** com o AWTRIX NG ou o AWTRIX 3, tem de estar na mesma rede do PC, Mac ou telemóvel. Carregue em **Procurar** e depois em **Testar**.
 
 Não há contas, anúncios nem estatísticas. [Política de privacidade](PRIVACY.md#português).

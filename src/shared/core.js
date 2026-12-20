@@ -1,4 +1,4 @@
-// ViewerTick - GPL-3.0. Talks to the YouTube Data API and to an AWTRIX 3 clock. Used by the Mac and Android apps.
+// ViewerTick - GPL-3.0. Talks to the YouTube Data API and to an AWTRIX 3 or AWTRIX NG clock. Used by the Mac and Android apps.
 // "http" is given by the app: ({method, url, headers, body, timeout}) => Promise<{status, body}>, status 0 when there is no connection.
 (function (root) {
 'use strict';
@@ -14,11 +14,14 @@ function channelOf(s) {
 }
 const short = n => n < 100000 ? String(n) : n < 1000000 ? Math.floor(n / 1000) + 'K' : Math.floor(n / 1000000) + 'M';
 
-// 32 x 8 pixels: the eye and the number
-function drawing(text, only) {
+// 32 x 8 pixels: the eye and the number. AWTRIX NG (ng true) takes the same picture with other names
+function drawing(text, only, ng) {
   const W = '#FFFFFF', R = '#FF2020', x = 10 + Math.max(0, Math.floor((22 - (text.length * 4 - 1)) / 2));
-  return JSON.stringify({ draw: [{ dl: [2, 0, 6, 0, W] }, { dl: [2, 6, 6, 6, W] }, { dl: [0, 2, 0, 4, W] }, { dl: [8, 2, 8, 4, W] },
-    { dp: [1, 1, W] }, { dp: [7, 1, W] }, { dp: [1, 5, W] }, { dp: [7, 5, W] }, { df: [3, 2, 3, 3, R] }, { dt: [x, 1, text, W] }], duration: only ? 45 : 8, lifetime: 150 });
+  const d = [['line', 2, 0, 6, 0, W], ['line', 2, 6, 6, 6, W], ['line', 0, 2, 0, 4, W], ['line', 8, 2, 8, 4, W],
+    ['pixel', 1, 1, W], ['pixel', 7, 1, W], ['pixel', 1, 5, W], ['pixel', 7, 5, W], ['rectFill', 3, 2, 3, 3, R], ['text', x, 1, text, W]];
+  if (ng) return JSON.stringify({ draw: d, durationMs: only ? 45000 : 8000, lifetimeMs: 150000 });
+  const old = { line: 'dl', pixel: 'dp', rectFill: 'df', text: 'dt' };
+  return JSON.stringify({ draw: d.map(([c, ...a]) => ({ [old[c]]: a })), duration: only ? 45 : 8, lifetime: 150 });
 }
 
 class Core {
@@ -73,19 +76,50 @@ class Core {
     return { live: false };
   }
 
-  async send(path, body) {
-    const T = this.T, s = (this.clock || '').trim().replace(/^https?:\/\//, '').replace(/^\/+|\/+$/g, '');
-    if (!/^[\w.\-]+(:\d+)?$/.test(s)) throw new Notice(T("Type the clock's IP address or press Find.", 'Escreva o endereço IP do relógio ou carregue em Procurar.'));
-    const r = await this.http({ method: 'POST', url: 'http://' + s + '/api/' + path, headers: { 'Content-Type': 'application/json' }, body, timeout: 8000 });
-    if (!r.status) throw new Notice(T('The clock does not answer. Check that it is on and on the same network.', 'O relógio não responde. Veja se está ligado e na mesma rede.'));
-    if (r.status < 200 || r.status > 299) throw new Notice(T('The clock refused the number, error ', 'O relógio recusou o número, erro ') + r.status + '.');
+  address() {
+    const s = (this.clock || '').trim().replace(/^https?:\/\//, '').replace(/^\/+|\/+$/g, '');
+    if (!/^[\w.\-]+(:\d+)?$/.test(s)) throw new Notice(this.T("Type the clock's IP address or press Find.", 'Escreva o endereço IP do relógio ou carregue em Procurar.'));
+    return s;
   }
-  async show(text, only) { await this.send('custom?name=viewertick', drawing(text, only)); if (only) await this.send('switch', '{"name":"viewertick"}'); }
-  clear() { return this.send('custom?name=viewertick', ''); }
+  async call(method, path, body, quiet) {
+    const T = this.T, s = this.address();
+    const r = await this.http({ method, url: 'http://' + s + '/api/' + path, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body, timeout: 8000 });
+    if (!r.status) throw new Notice(T('The clock does not answer. Check that it is on and on the same network.', 'O relógio não responde. Veja se está ligado e na mesma rede.'));
+    if (r.status === 401) throw new Notice(T('The clock asks for a password. Turn off its password in the clock settings.', 'O relógio pede uma palavra-passe. Desligue a palavra-passe nas definições do relógio.'));
+    if ((r.status < 200 || r.status > 299) && !(quiet && r.status === 404)) throw new Notice(T('The clock refused the number, error ', 'O relógio recusou o número, erro ') + r.status + '.');
+    return r;
+  }
+  /** true for AWTRIX NG, false for AWTRIX 3. Asked once for each address */
+  async isNg() {
+    const s = this.address();
+    if (this.kind && this.kind.at === s) return this.kind.ng;
+    const r = await this.http({ method: 'GET', url: 'http://' + s + '/api/v1/version', headers: {}, timeout: 8000 });
+    if (!r.status) throw new Notice(this.T('The clock does not answer. Check that it is on and on the same network.', 'O relógio não responde. Veja se está ligado e na mesma rede.'));
+    const ng = r.status === 401 || (r.status === 200 && r.body.includes('"version"'));
+    this.kind = { at: s, ng };
+    return ng;
+  }
+  async show(text, only) {
+    if (await this.isNg()) {
+      await this.call('PUT', 'v1/apps/pushed/viewertick', drawing(text, only, true));
+      if (only) await this.call('PUT', 'v1/apps/active', '{"name":"viewertick"}');
+    } else {
+      await this.call('POST', 'custom?name=viewertick', drawing(text, only));
+      if (only) await this.call('POST', 'switch', '{"name":"viewertick"}');
+    }
+  }
+  async clear() {
+    if (await this.isNg()) await this.call('DELETE', 'v1/apps/viewertick', undefined, true);
+    else await this.call('POST', 'custom?name=viewertick', '');
+  }
+  /** The addresses where an AWTRIX 3 or AWTRIX NG clock answers */
   async find(targets) {
+    const clock = r => r.status === 200 && r.body.includes('"uid"') && r.body.includes('"version"');
     const l = await Promise.all(targets.map(async ip => {
       const r = await this.http({ method: 'GET', url: 'http://' + ip + '/api/stats', headers: {}, timeout: 2500 });
-      return r.status === 200 && r.body.includes('"uid"') && r.body.includes('"version"') ? ip : null;
+      if (clock(r)) return ip;
+      if (!r.status) return null; // nothing there
+      return clock(await this.http({ method: 'GET', url: 'http://' + ip + '/api/v1/device', headers: {}, timeout: 2500 })) ? ip : null;
     }));
     return l.filter(Boolean);
   }

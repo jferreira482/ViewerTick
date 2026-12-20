@@ -1,4 +1,4 @@
-// ViewerTick - GPL-3.0. Talks to the YouTube Data API and to an AWTRIX 3 clock.
+// ViewerTick - GPL-3.0. Talks to the YouTube Data API and to an AWTRIX 3 or AWTRIX NG clock.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,7 +27,7 @@ public class Core {
     public string Key = "", Channel = "", Clock = "";
     readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
     readonly JavaScriptSerializer js = new JavaScriptSerializer();
-    string uploads, video;
+    string uploads, video, kindAt; bool ng;
 
     static Core() {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
@@ -117,39 +117,76 @@ public class Core {
         return new Reading();
     }
 
-    // ---- AWTRIX 3 clock, 32 x 8 pixels ----
+    // ---- AWTRIX 3 or AWTRIX NG clock, 32 x 8 pixels ----
     public static string Short(long n) { return n < 100000 ? n.ToString() : n < 1000000 ? (n / 1000) + "K" : (n / 1000000) + "M"; }
 
-    public static string Drawing(string text, bool only) {
+    /// <summary>The eye and the number. AWTRIX NG (ng true) takes the same picture with other names.</summary>
+    public static string Drawing(string text, bool only, bool ng = false) {
         int w = text.Length * 4 - 1, x = 10 + Math.Max(0, (22 - w) / 2);
         const string W = "\"#FFFFFF\"", R = "\"#FF2020\"";
+        if (ng) return "{\"draw\":[[\"line\",2,0,6,0," + W + "],[\"line\",2,6,6,6," + W + "],[\"line\",0,2,0,4," + W + "],[\"line\",8,2,8,4," + W + "],"
+            + "[\"pixel\",1,1," + W + "],[\"pixel\",7,1," + W + "],[\"pixel\",1,5," + W + "],[\"pixel\",7,5," + W + "],[\"rectFill\",3,2,3,3," + R + "],"
+            + "[\"text\"," + x + ",1,\"" + text + "\"," + W + "]],\"durationMs\":" + (only ? 45000 : 8000) + ",\"lifetimeMs\":150000}";
         return "{\"draw\":[{\"dl\":[2,0,6,0," + W + "]},{\"dl\":[2,6,6,6," + W + "]},{\"dl\":[0,2,0,4," + W + "]},{\"dl\":[8,2,8,4," + W + "]},"
             + "{\"dp\":[1,1," + W + "]},{\"dp\":[7,1," + W + "]},{\"dp\":[1,5," + W + "]},{\"dp\":[7,5," + W + "]},{\"df\":[3,2,3,3," + R + "]},"
             + "{\"dt\":[" + x + ",1,\"" + text + "\"," + W + "]}],\"duration\":" + (only ? 45 : 8) + ",\"lifetime\":150}";
     }
 
-    async Task Send(string path, string body) {
+    string Address() {
         var s = Regex.Replace((Clock ?? "").Trim(), @"^https?://", "").Trim('/');
         if (!Regex.IsMatch(s, @"^[\w.\-]+(:\d+)?$")) throw new Notice(T("Type the clock's IP address or press Find.", "Escreva o endereço IP do relógio ou carregue em Procurar."));
+        return s;
+    }
+    static Notice Silent() { return new Notice(T("The clock does not answer. Check that it is on and on the same network.", "O relógio não responde. Veja se está ligado e na mesma rede.")); }
+
+    async Task Call(HttpMethod method, string path, string body, bool quiet = false) {
+        var q = new HttpRequestMessage(method, "http://" + Address() + "/api/" + path);
+        if (body != null) q.Content = new StringContent(body, Encoding.UTF8, "application/json");
         HttpResponseMessage r;
-        try { r = await http.PostAsync("http://" + s + "/api/" + path, new StringContent(body, Encoding.UTF8, "application/json")); }
-        catch (Exception) { throw new Notice(T("The clock does not answer. Check that it is on and on the same network.", "O relógio não responde. Veja se está ligado e na mesma rede.")); }
-        if (!r.IsSuccessStatusCode) throw new Notice(T("The clock refused the number, error ", "O relógio recusou o número, erro ") + (int)r.StatusCode + ".");
+        try { r = await http.SendAsync(q); }
+        catch (Exception) { throw Silent(); }
+        if (r.StatusCode == HttpStatusCode.Unauthorized) throw new Notice(T("The clock asks for a password. Turn off its password in the clock settings.", "O relógio pede uma palavra-passe. Desligue a palavra-passe nas definições do relógio."));
+        if (!r.IsSuccessStatusCode && !(quiet && r.StatusCode == HttpStatusCode.NotFound)) throw new Notice(T("The clock refused the number, error ", "O relógio recusou o número, erro ") + (int)r.StatusCode + ".");
+    }
+    /// <summary>True for AWTRIX NG, false for AWTRIX 3. Asked once for each address.</summary>
+    async Task<bool> IsNg() {
+        var s = Address();
+        if (kindAt == s) return ng;
+        HttpResponseMessage r;
+        try { r = await http.GetAsync("http://" + s + "/api/v1/version"); }
+        catch (Exception) { throw Silent(); }
+        ng = r.StatusCode == HttpStatusCode.Unauthorized || r.IsSuccessStatusCode && (await r.Content.ReadAsStringAsync()).Contains("\"version\"");
+        kindAt = s;
+        return ng;
     }
     public async Task Show(string text, bool only) {
-        await Send("custom?name=viewertick", Drawing(text, only));
-        if (only) await Send("switch", "{\"name\":\"viewertick\"}");
+        if (await IsNg()) {
+            await Call(HttpMethod.Put, "v1/apps/pushed/viewertick", Drawing(text, only, true));
+            if (only) await Call(HttpMethod.Put, "v1/apps/active", "{\"name\":\"viewertick\"}");
+        } else {
+            await Call(HttpMethod.Post, "custom?name=viewertick", Drawing(text, only));
+            if (only) await Call(HttpMethod.Post, "switch", "{\"name\":\"viewertick\"}");
+        }
     }
-    public Task Clear() { return Send("custom?name=viewertick", ""); }
+    public async Task Clear() {
+        if (await IsNg()) await Call(HttpMethod.Delete, "v1/apps/viewertick", null, true);
+        else await Call(HttpMethod.Post, "custom?name=viewertick", "");
+    }
 
     public static async Task<List<string>> Find(IEnumerable<string> targets) {
         using (var h = new HttpClient { Timeout = TimeSpan.FromSeconds(4) }) {
             var t = targets.Select(async ip => {
-                try { var s = await h.GetStringAsync("http://" + ip + "/api/stats"); return s.Contains("\"uid\"") && s.Contains("\"version\"") ? ip : null; }
-                catch { return null; }
+                // AWTRIX 3 answers at /api/stats, AWTRIX NG at /api/v1/device
+                try { if (await IsClock(await h.GetAsync("http://" + ip + "/api/stats"))) return ip; } catch { return null; } // nothing there
+                try { return await IsClock(await h.GetAsync("http://" + ip + "/api/v1/device")) ? ip : null; } catch { return null; }
             }).ToArray();
             return (await Task.WhenAll(t)).Where(x => x != null).ToList();
         }
+    }
+    static async Task<bool> IsClock(HttpResponseMessage r) {
+        if (!r.IsSuccessStatusCode) return false;
+        var s = await r.Content.ReadAsStringAsync();
+        return s.Contains("\"uid\"") && s.Contains("\"version\"");
     }
     /// <summary>The other addresses of the private home networks this PC is on.</summary>
     public static List<string> Neighbours() {

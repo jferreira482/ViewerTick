@@ -178,7 +178,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         var r = URLRequest(url: u, timeoutInterval: (q["timeout"] as? Double ?? 12000) / 1000)
         r.httpMethod = q["method"] as? String ?? "GET"
         for (k, v) in q["headers"] as? [String: String] ?? [:] { r.setValue(v, forHTTPHeaderField: k) }
-        if r.httpMethod == "POST" { r.httpBody = Data((q["body"] as? String ?? "").utf8) }
+        if let b = q["body"] as? String { r.httpBody = Data(b.utf8) } // POST and PUT
         http.dataTask(with: r) { d, a, _ in
             done(["status": (a as? HTTPURLResponse)?.statusCode ?? 0, "body": d.map { String(decoding: $0, as: UTF8.self) } ?? ""])
         }.resume()

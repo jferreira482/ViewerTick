@@ -26,5 +26,10 @@ class Tests {
         n.Clock = "a b"; Ok("bad address", (await Err(() => n.Show("1", false))).Contains("IP"));
         Ok("big numbers", Core.Short(123456) == "123K" && Core.Short(2500000) == "2M" && Core.Short(0) == "0");
         var p = await Core.Find(new[] { "127.0.0.1:8141", "127.0.0.1:2" }); Ok("finds the clock", p.Count == 1 && p[0] == "127.0.0.1:8141");
+        var g = C("@omeucanal", "boa"); g.Clock = "127.0.0.1:8142";
+        Ok("AWTRIX NG: shows the number", (await Err(() => g.Show("137", false))) == "");
+        Ok("AWTRIX NG: shows only the number", (await Err(() => g.Show("99999", true))) == "");
+        Ok("AWTRIX NG: takes the number off", (await Err(() => g.Clear())) == "" && (await Err(() => g.Clear())) == "");
+        var f = await Core.Find(new[] { "127.0.0.1:8141", "127.0.0.1:8142", "127.0.0.1:2" }); Ok("finds AWTRIX 3 and AWTRIX NG clocks", f.Count == 2);
     }
 }

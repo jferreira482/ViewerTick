@@ -1,7 +1,7 @@
 // Run "node fake.js" first, then "node core.test.js". Same checks as Tests.cs, for the Mac and Android logic
 const { Core, short, drawing } = require('../src/shared/core.js'); let bad = 0;
 const ok = (n, b) => { if (!b) bad++; console.log((b ? 'ok    ' : 'FAIL  ') + n); };
-const http = async q => { try { const r = await fetch(q.url, { method: q.method, headers: q.headers, body: q.method === 'POST' ? q.body : undefined, signal: AbortSignal.timeout(q.timeout) }); return { status: r.status, body: await r.text() }; } catch (e) { return { status: 0, body: '' }; } };
+const http = async q => { try { const r = await fetch(q.url, { method: q.method, headers: q.headers, body: q.body, signal: AbortSignal.timeout(q.timeout) }); return { status: r.status, body: await r.text() }; } catch (e) { return { status: 0, body: '' }; } };
 const C = (c, k) => Object.assign(new Core(http, en => en), { api: 'http://127.0.0.1:8141/yt', channel: c, key: k, clock: '127.0.0.1:8141' });
 const err = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
 (async () => {
@@ -17,5 +17,11 @@ const err = async f => { try { await f(); return ''; } catch (e) { return e.mess
   n.clock = 'a b'; ok('bad address', (await err(() => n.show('1', false))).includes('IP'));
   ok('big numbers', short(123456) === '123K' && short(2500000) === '2M' && short(0) === '0'); ok('drawing is centred', JSON.parse(drawing('123', false)).draw[9].dt[0] === 15);
   const p = await n.find(['127.0.0.1:8141', '127.0.0.1:2']); ok('finds the clock', p.length === 1 && p[0] === '127.0.0.1:8141');
+  const g = C('@omeucanal', 'boa'); g.clock = '127.0.0.1:8142';
+  ok('AWTRIX NG: shows the number', (await err(() => g.show('137', false))) === '');
+  ok('AWTRIX NG: shows only the number', (await err(() => g.show('99999', true))) === '');
+  ok('AWTRIX NG: takes the number off', (await err(() => g.clear())) === '' && (await err(() => g.clear())) === '');
+  ok('AWTRIX NG: drawing uses the new names', JSON.parse(drawing('123', false, true)).draw[9][0] === 'text' && JSON.parse(drawing('123', false, true)).draw[9][1] === 15);
+  const f = await n.find(['127.0.0.1:8141', '127.0.0.1:8142', '127.0.0.1:2']); ok('finds AWTRIX 3 and AWTRIX NG clocks', f.length === 2);
   console.log(bad ? bad + ' failed' : 'ALL OK'); process.exit(bad);
 })();

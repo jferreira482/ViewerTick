@@ -126,7 +126,7 @@ public class Main extends Activity {
             c.setConnectTimeout(t); c.setReadTimeout(t); c.setUseCaches(false); c.setRequestMethod(q.getString("method"));
             JSONObject h = q.getJSONObject("headers");
             for (Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); }
-            if (q.getString("method").equals("POST")) {
+            if (q.has("body") && !q.isNull("body")) { // POST and PUT
                 byte[] d = q.optString("body").getBytes(StandardCharsets.UTF_8);
                 c.setDoOutput(true); c.setFixedLengthStreamingMode(d.length);
                 try (OutputStream o = c.getOutputStream()) { o.write(d); }
