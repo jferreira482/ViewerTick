@@ -2,9 +2,15 @@
 # The Android app is signed on the author's PC and waits in the branch "android-signed". Here it is checked against a fresh build of the same source.
 # When there is no signed Android app for this source, the release goes out with Windows and Mac only, and says so.
 name: Release
+# It can also be started by hand: Actions, Release, Run workflow, with the version (v0.9.3-beta...). Then it makes the tag from main.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag, for example v0.9.3-beta"
+        required: true
 permissions:
   contents: write
 jobs:
@@ -60,6 +66,7 @@ jobs:
         with: { path: files, merge-multiple: true }
       - env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
           (cd files && sha256sum *)
           cp .github/release-notes.md notes.md
@@ -67,4 +74,9 @@ jobs:
             grep -v '^- \*\*Android' .github/release-notes.md > notes.md
             printf '\n**Android:** not in this version yet. Keep using `ViewerTick.apk` from the previous release.\n' >> notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" files/* --title "ViewerTick ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          if [ -n "$VERSION" ]; then
+            case "$VERSION" in v*) ;; *) echo "::error::The version must start with v, for example v0.9.3-beta"; exit 1 ;; esac
+            gh release create "$VERSION" files/* --target "$GITHUB_SHA" --title "ViewerTick ${VERSION#v}" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" files/* --title "ViewerTick ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          fi
