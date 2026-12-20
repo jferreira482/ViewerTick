@@ -20,7 +20,7 @@ Free, for Windows, Mac and Android. In English and Portuguese. [Português, mais
 |---|---|
 | OBS and vMix | Tested with both |
 | Reading YouTube | Used with a real stream |
-| Clock | **Not tested on a real clock yet**, only with a pretend one |
+| Clock | Tested on a real Ulanzi TC001 with AWTRIX NG, from Windows. AWTRIX 3 only with a pretend clock |
 | Mac and Android apps | New. Built and tried automatically with a pretend stream and clock, **not yet on real devices** |
 
 ## Start
@@ -87,7 +87,7 @@ There are no accounts, adverts or statistics. ViewerTick talks only to YouTube a
 powershell -ExecutionPolicy Bypass -File src\build.ps1
 ```
 
-With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first; it pretends to be YouTube and the clock.
+With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first; it pretends to be YouTube and the clock, both AWTRIX 3 and AWTRIX NG.
 
 **Mac**: `bash src/mac/build.sh`, with Apple's command line tools. **Android**: `bash src/android/build.sh debug`, with the Android SDK and Java 17. Both share the screen and the logic in `src/shared`.
 
@@ -101,7 +101,7 @@ With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first
 
 Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX NG ou o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows, Mac e Android.
 
-**É uma versão beta.** O relógio ainda não foi testado a sério, só com um simulado. As apps de Mac e Android são novas e ainda não foram experimentadas em aparelhos reais.
+**É uma versão beta.** O relógio foi testado num Ulanzi TC001 verdadeiro com o AWTRIX NG, a partir do Windows. Com o AWTRIX 3, só com um relógio simulado. As apps de Mac e Android são novas e ainda não foram experimentadas em aparelhos reais.
 
 1. Descarregue o ficheiro do seu aparelho em [Releases](https://github.com/jferreira482/ViewerTick/releases):
    - **Windows:** `ViewerTick.exe`. Pode aparecer um aviso, porque o ficheiro não está assinado.
