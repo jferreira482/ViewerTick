@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ViewerTick</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'">
+<style>
+:root{color-scheme:dark;--back:#0c0d10;--field:#20232a;--ink:#f0f2f6;--soft:#acb3bf;--red:#ce2020;--bad:#ffa59b;--blue:#96b9ff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--back);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:460px;margin:0 auto;padding:12px 24px 20px;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit;border-radius:8px}
+button{border:0;background:var(--field);min-height:40px;padding:8px 12px;cursor:pointer}
+button:disabled,input:disabled{color:#80869a}button:active:not(:disabled){filter:brightness(1.25)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input:not([type=checkbox]),select{width:100%;min-height:40px;background:var(--field);border:1px solid #4a4f5a;padding:8px 10px}
+#lang{align-self:flex-end;font-size:13px;min-height:32px;padding:5px 12px}
+#num{font-size:76px;line-height:1.1;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+#info{color:var(--soft);text-align:center;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:10px}
+.cap{display:flex;justify-content:space-between;flex-wrap:wrap;color:var(--soft);margin:12px 0 5px}
+a{color:var(--blue);cursor:pointer}.cap a{margin-left:16px}
+.row{display:flex}.row>*{flex:1;min-width:0}.row>*+*{margin-left:10px}.row>input{flex:1.8}
+.check{display:flex;align-items:center;margin:14px 0 0}.check input{width:20px;height:20px;margin:0 10px 0 0;flex:none;accent-color:var(--red)}
+#desk .row+.row{margin-top:10px}
+#go{background:var(--red);font-weight:600;font-size:17px;min-height:50px;margin-top:18px}#go.on{background:var(--field)}
+#big{margin-top:10px}
+#status{color:var(--soft);min-height:4.2em;margin:12px 0 8px}#status.bad{color:var(--bad)}
+footer{display:flex;flex-wrap:wrap;font-size:13px}footer a,.links a{padding:8px 0;margin-right:20px}
+#ask{max-width:480px}#ask h1{font-size:22px;margin:24px 0 8px}#ask p{margin:8px 0}.links{display:flex;flex-wrap:wrap;margin:8px 0 20px;font-size:14px}
+#yes{background:var(--red);flex:2}
+#full{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--back);border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#fnum{font-size:34vw;font-size:min(34vw,54vh);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}#finfo{color:var(--soft);font-size:18px;margin-top:16px}
+</style></head>
+<body>
+<main id="ask" hidden>
+<h1 data-t="Before you start|Antes de começar"></h1>
+<p data-t="ViewerTick uses YouTube API Services to read how many people are watching a stream.|O ViewerTick usa os YouTube API Services para saber quantas pessoas estão a ver um direto."></p>
+<p data-t="It sends YouTube your key and the channel or stream you type. Your settings stay on this device, with the key encrypted. There are no accounts, adverts or statistics, and nothing is sent to the author.|Envia ao YouTube a sua chave e o canal ou direto que escrever. As definições ficam neste aparelho, com a chave encriptada. Não há contas, anúncios nem estatísticas, e nada é enviado ao autor."></p>
+<p data-t="By using ViewerTick you agree to its privacy policy and to the YouTube Terms of Service.|Ao usar o ViewerTick, aceita a política de privacidade dele e os Termos de Serviço do YouTube."></p>
+<div class="links"><a data-u="privacy" data-t="ViewerTick privacy|Privacidade do ViewerTick"></a><a data-u="terms" data-t="YouTube Terms|Termos do YouTube"></a><a data-u="google" data-t="Google Privacy|Privacidade da Google"></a></div>
+<div class="row"><button id="yes" data-t="I agree|Aceito"></button><button id="no" data-t="Close|Fechar"></button></div>
+</main>
+<main id="app" hidden>
+<button id="lang" data-t="Português|English"></button>
+<div id="num">–</div><div id="info"></div>
+<label class="cap" for="channel" data-t="YouTube channel (@mychannel) or stream link|Canal do YouTube (@omeucanal) ou link do direto"></label>
+<input id="channel" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<div class="cap"><label for="key" data-t="YouTube key|Chave do YouTube"></label><a data-u="key" data-t="How to get one, free|Como criar uma, grátis"></a></div>
+<input id="key" type="password" autocomplete="off">
+<label class="cap" for="clock" data-t="Clock IP address (optional)|Endereço IP do relógio (opcional)"></label>
+<div class="row"><input id="clock" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="find" data-t="Find|Procurar"></button><button id="test" data-t="Test|Testar"></button></div>
+<label class="check"><input id="only" type="checkbox"><span data-t="While live, the clock shows only this number|Durante o direto, o relógio mostra só este número"></span></label>
+<div id="desk"><div class="cap" data-t="Number in OBS and similar|Número no OBS e parecidos"></div>
+<div class="row"><select id="size"><option value="s" data-t="Small|Pequeno"><option value="m" data-t="Medium|Médio" selected><option value="l" data-t="Large|Grande"></select>
+<select id="corner"><option value="tl" data-t="Top left|Em cima, à esquerda" selected><option value="tr" data-t="Top right|Em cima, à direita"><option value="bl" data-t="Bottom left|Em baixo, à esquerda"><option value="br" data-t="Bottom right|Em baixo, à direita"></select></div>
+<div class="row"><button id="overlay" data-t="Copy link for the picture|Copiar link para a imagem"></button><button id="panel" data-t="Copy link just for me|Copiar link só para mim"></button></div></div>
+<button id="go"></button>
+<button id="big" data-t="Number in full screen|Número em ecrã inteiro"></button>
+<div id="status" role="status"></div>
+<footer><a data-u="privacy" data-t="Privacy|Privacidade"></a><a data-u="terms" data-t="YouTube Terms|Termos do YouTube"></a><a data-u="releases" data-t="New versions|Versões novas"></a><a data-u="coffee" data-t="Buy me a coffee|Pagar um café"></a></footer>
+</main>
+<button id="full" hidden><span id="fnum">–</span><span id="finfo"></span></button>
+<script src="core.js"></script><script src="app.js"></script>
+</body></html>

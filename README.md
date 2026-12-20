@@ -8,7 +8,7 @@ Shows how many people are watching your YouTube live stream, right now, in three
 
 No more "how many people are watching?" every five minutes =)
 
-Free, for Windows 10 and 11, one small file, nothing to install. In English and Portuguese. [Português, mais abaixo](#português).
+Free, for Windows, Mac and Android. In English and Portuguese. [Português, mais abaixo](#português).
 
 <p><img src="docs/window.png" width="420" alt="ViewerTick window with 139 people watching, the channel, the key, the clock and the OBS and vMix options"></p>
 
@@ -21,15 +21,33 @@ Free, for Windows 10 and 11, one small file, nothing to install. In English and 
 | OBS and vMix | Tested with both |
 | Reading YouTube | Used with a real stream |
 | Clock | **Not tested on a real clock yet**, only with a pretend one |
+| Mac and Android apps | New. Built and tried automatically with a pretend stream and clock, **not yet on real devices** |
 
 ## Start
 
-1. Download `ViewerTick.exe` from [Releases](https://github.com/jferreira482/ViewerTick/releases) and open it. The file is not signed, so Windows may show a warning.
+1. Download the file for your device from [Releases](https://github.com/jferreira482/ViewerTick/releases) and open it. [What each device asks](#install).
 2. Paste your [YouTube key](#youtube-key).
 3. Type the channel, for example `@mychannel`, or paste the stream link. The link also works for unlisted streams and for other people's channels.
 4. Press **Start** and leave ViewerTick open.
 
-The number changes every 30 seconds. `--` means YouTube sent no number: nobody is watching yet, or the count is hidden. Private streams cannot be read.
+The number changes every 30 seconds. With the Mac or phone asleep it stops. `--` means YouTube sent no number: nobody is watching yet, or the count is hidden. Private streams cannot be read.
+
+### Install
+
+| | File | The first time |
+|---|---|---|
+| Windows 10, 11 | `ViewerTick.exe` | Nothing to install. Windows may show a warning, because the file is not signed |
+| Mac, macOS 11 or later | `ViewerTick-Mac.zip` | Open the zip and move ViewerTick to Applications. macOS blocks it, because it is not signed with a paid Apple account: open it once, then go to System Settings, Privacy & Security, and choose Open Anyway. After an update, the Mac may ask for your password so ViewerTick can read the saved key: choose Always Allow |
+| Android 7 or later | `ViewerTick.apk` | Android asks you to allow installing from your browser or file manager |
+
+| | Windows | Mac | Android |
+|---|---|---|---|
+| Number on the clock | Yes | Yes | Yes |
+| OBS on the same computer | Yes | Yes | No |
+| vMix | Yes | No, vMix is only for Windows | No |
+| Big number for you | In a browser or OBS | In a browser or OBS | Full screen in the app |
+
+On Android, keep the phone on the same Wi-Fi as the clock. A notification shows the number while you use other apps. Keep the phone plugged in with the app open for long streams: the screen stays on, and some phones stop apps left in the background.
 
 ### YouTube key
 
@@ -42,7 +60,7 @@ Each person uses their own key. It is free and takes a few minutes, once.
 
 ### OBS and vMix
 
-Open ViewerTick first, on the same PC. Choose the size and the corner in ViewerTick; they change on air without touching the link.
+Open ViewerTick first, on the same computer. Choose the size and the corner in ViewerTick; they change on air without touching the link.
 
 | | For the audience | Just for you |
 |---|---|---|
@@ -55,7 +73,7 @@ Other software can read `http://127.0.0.1:48765/data.json`.
 
 ### Clock
 
-Install AWTRIX 3 on the clock and put it on the same network as the PC. Press **Find**, then **Test**. The number leaves the clock when you stop or close ViewerTick.
+Install AWTRIX 3 on the clock and put it on the same network as your computer or phone. Press **Find**, then **Test**. The number leaves the clock when you stop or close ViewerTick.
 
 ## Privacy
 
@@ -63,13 +81,15 @@ There are no accounts, adverts or statistics. ViewerTick talks only to YouTube a
 
 ## Build it yourself
 
-No tools to install. In PowerShell:
+**Windows**, no tools to install. In PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File src\build.ps1
 ```
 
 With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first; it pretends to be YouTube and the clock.
+
+**Mac**: `bash src/mac/build.sh`, with Apple's command line tools. **Android**: `bash src/android/build.sh debug`, with the Android SDK and Java 17. Both share the screen and the logic in `src/shared`.
 
 ## Licence
 
@@ -79,17 +99,22 @@ With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first
 
 ## Português
 
-Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows 10 e 11, sem instalação.
+Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows, Mac e Android.
 
-**É uma versão beta.** O relógio ainda não foi testado a sério, só com um simulado.
+**É uma versão beta.** O relógio ainda não foi testado a sério, só com um simulado. As apps de Mac e Android são novas e ainda não foram experimentadas em aparelhos reais.
 
-1. Descarregue o `ViewerTick.exe` em [Releases](https://github.com/jferreira482/ViewerTick/releases). Não está assinado, por isso o Windows pode mostrar um aviso.
+1. Descarregue o ficheiro do seu aparelho em [Releases](https://github.com/jferreira482/ViewerTick/releases):
+   - **Windows:** `ViewerTick.exe`. Pode aparecer um aviso, porque o ficheiro não está assinado.
+   - **Mac:** `ViewerTick-Mac.zip`. Passe a app para Aplicações e abra-a. O macOS bloqueia-a da primeira vez: vá a Definições do Sistema, Privacidade e Segurança, e escolha Abrir mesmo assim.
+   - **Android:** `ViewerTick.apk`. O telemóvel pede para autorizar a instalação.
 2. Crie a sua chave gratuita em [console.cloud.google.com](https://console.cloud.google.com/): crie um projeto, ative a **YouTube Data API v3** na biblioteca e crie uma **chave de API** restrita a ela. Não a partilhe.
 3. Escreva o canal, por exemplo `@omeucanal`, ou cole o link do direto. Com o link, funciona também em diretos não listados e em canais de outras pessoas.
 4. Carregue em **Começar** e deixe o programa aberto.
 
 **OBS:** Fontes, +, Browser. **vMix:** Add Input, Web Browser. Cole o link e use o tamanho do seu vídeo, por exemplo 1920 x 1080. Abra o ViewerTick primeiro, no mesmo PC. O tamanho e o canto escolhem-se no programa.
 
-**Relógio:** tem de estar na mesma rede do PC. Carregue em **Procurar** e depois em **Testar**.
+**Android:** serve para o relógio e para ver o número em ecrã inteiro. Não manda o número para o OBS. Em diretos longos, deixe o telemóvel a carregar com a app aberta.
+
+**Relógio:** tem de estar na mesma rede do PC, Mac ou telemóvel. Carregue em **Procurar** e depois em **Testar**.
 
 Não há contas, anúncios nem estatísticas. [Política de privacidade](PRIVACY.md#português).

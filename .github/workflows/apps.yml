@@ -1,0 +1,75 @@
+# Builds and tries the Mac and Android apps. Runs when something is pushed to the branch "test"; results go to the branch "test-results"
+name: Try the Mac and Android apps
+on:
+  push:
+    branches: [test]
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash src/mac/build.sh 2>&1 | tee /tmp/b.txt || { grep -m8 "error" /tmp/b.txt | sed 's/^/::error::/'; exit 1; }
+        shell: bash
+      - name: Hand over early
+        run: |
+          mkdir -p /tmp/h && cp ViewerTick-Mac.zip /tmp/h/ && cd /tmp/h && git init -q . && git add -f . && git -c user.name=ci -c user.email=ci@localhost commit -qm "test-mac"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/test-mac
+      - run: bash tests/mac.sh build/out 2>&1 | tee build/mac.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        run: mkdir -p build/out; cp ViewerTick-Mac.zip build/mac.txt build/out/ || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: mac, path: build/out }
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: ls "$ANDROID_HOME/platforms/android-34" >/dev/null 2>&1 || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+      - run: bash src/android/build.sh 2>&1 | tee /tmp/b.txt || { tail -12 /tmp/b.txt | sed 's/^/::error::/'; exit 1; }
+        shell: bash
+      - name: Hand over early
+        run: |
+          mkdir -p /tmp/h && cp build/android/unsigned.apk /tmp/h/ && cd /tmp/h && git init -q . && git add -f . && git -c user.name=ci -c user.email=ci@localhost commit -qm "test-apk"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/test-apk
+  android:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [26, 34] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: ls "$ANDROID_HOME/platforms/android-34" >/dev/null 2>&1 || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+      - run: bash src/android/build.sh && mkdir -p /tmp/o && cp build/android/unsigned.apk /tmp/o/ && bash src/android/build.sh debug && mkdir -p build/out && cp /tmp/o/unsigned.apk build/out/
+      - name: Wait for the signed app of this same source
+        run: |
+          list() { unzip -v "$1" | awk '$7 ~ /^[0-9a-f]{8}$/ {print $7, $8}' | sort; }
+          for i in $(seq 24); do git fetch -q origin test-signed && git show FETCH_HEAD:ViewerTick.apk > signed.apk; diff <(list build/out/unsigned.apk) <(list signed.apk) >/dev/null && break; sleep 10; done
+          diff <(list build/out/unsigned.apk) <(list signed.apk)
+          "$(ls -d $ANDROID_HOME/build-tools/[0-9]* | grep -v rc | sort -V | tail -1)/apksigner" verify --verbose --print-certs signed.apk
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          script: bash tests/android.sh > build/out/android-${{ matrix.api }}.txt 2>&1; c=$?; cat build/out/android-${{ matrix.api }}.txt; exit $c
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "android-${{ matrix.api }}", path: build/out }
+  results:
+    if: always()
+    needs: [mac, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - run: |
+          git checkout -q --orphan test-results && git rm -rfq --cached . && git add -f out
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Test results" && git push -qf origin test-results

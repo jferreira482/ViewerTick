@@ -1,4 +1,5 @@
-# Builds ViewerTick.exe from the source, tests it and publishes it when a version tag (v0.9-beta, v1.0...) is pushed
+# Builds and tests ViewerTick for Windows, Mac and Android, and publishes the three files when a version tag (v0.9.1-beta, v1.0...) is pushed.
+# The Android app is signed on the author's PC and waits in the branch "android-signed". Here it is checked against a fresh build of the same source.
 name: Release
 on:
   push:
@@ -6,7 +7,7 @@ on:
 permissions:
   contents: write
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +20,44 @@ jobs:
           Start-Sleep 3
           & .\tests\tests.exe
           if ($LASTEXITCODE) { throw 'Tests failed' }
-          Get-FileHash ViewerTick.exe
-      - name: Publish
-        shell: bash
-        env:
+          node tests\core.test.js
+          if ($LASTEXITCODE) { throw 'Tests of the shared logic failed' }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: ViewerTick.exe, if-no-files-found: error }
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash src/mac/build.sh
+      - run: bash tests/mac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: ViewerTick-Mac.zip, if-no-files-found: error }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: ls "$ANDROID_HOME/platforms/android-34" >/dev/null 2>&1 || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+      - run: bash src/android/build.sh
+      - name: Check the signed app
+        run: |
+          git fetch -q origin android-signed && git show FETCH_HEAD:ViewerTick.apk > ViewerTick.apk
+          "$(ls -d $ANDROID_HOME/build-tools/[0-9]* | grep -v rc | sort -V | tail -1)/apksigner" verify --verbose --print-certs ViewerTick.apk | tee signature.txt
+          grep -qi "SHA-256 digest: 9e185d923392a52bdeb5c957c6ab0cba80829a279ae3bd39f1a6b3ad96e4305b" signature.txt
+          list() { unzip -v "$1" | awk '$7 ~ /^[0-9a-f]{8}$/ {print $7, $8}' | sort; }
+          [ "$(list ViewerTick.apk | wc -l)" -gt 5 ] && diff <(list build/android/unsigned.apk) <(list ViewerTick.apk)
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: ViewerTick.apk, if-no-files-found: error }
+  publish:
+    needs: [windows, mac, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ViewerTick.exe --title "ViewerTick ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md --verify-tag
+        run: |
+          (cd files && sha256sum *)
+          gh release create "$GITHUB_REF_NAME" files/ViewerTick.exe files/ViewerTick-Mac.zip files/ViewerTick.apk --title "ViewerTick ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md --verify-tag

@@ -1,4 +1,8 @@
 build/
 ViewerTick.exe
+ViewerTick-Mac.zip
+signed.apk
+*.pem
 tests/tests.exe
 tests/clock.log
+ViewerTick.apk

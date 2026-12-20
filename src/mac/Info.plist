@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>ViewerTick</string>
+<key>CFBundleExecutable</key><string>ViewerTick</string>
+<key>CFBundleIdentifier</key><string>io.github.jferreira482.viewertick</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>icon</string>
+<key>CFBundleShortVersionString</key><string>0.9.2</string>
+<key>CFBundleVersion</key><string>3</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>GPL-3.0</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>pt</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>To send the number of viewers to your pixel clock. / Para enviar o número de espectadores ao relógio.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
+</dict></plist>
