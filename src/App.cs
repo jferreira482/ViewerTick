@@ -14,8 +14,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ViewerTick")]
 [assembly: AssemblyProduct("ViewerTick")]
-[assembly: AssemblyVersion("0.9.2.0")]
-[assembly: AssemblyInformationalVersion("0.9.2-beta")]
+[assembly: AssemblyVersion("0.9.3.0")]
+[assembly: AssemblyInformationalVersion("0.9.3-beta")]
 
 static class Look {
     public static readonly Color Back = Color.FromArgb(12, 13, 16), Field = Color.FromArgb(32, 35, 42), Ink = Color.FromArgb(240, 242, 246),

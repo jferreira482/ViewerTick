@@ -1,4 +1,4 @@
-Beta. New: ViewerTick for **Mac** and **Android**. Windows works as before.
+Beta. New: the clock now works with **AWTRIX NG** as well as AWTRIX 3. ViewerTick asks the clock which one it runs, so there is nothing to set. If the clock has a password, ViewerTick now says so.
 
 - **Windows 10 and 11:** `ViewerTick.exe`. Nothing to install.
 - **Mac, macOS 11 or later:** `ViewerTick-Mac.zip`. The first time, macOS blocks it: System Settings, Privacy & Security, Open Anyway.
