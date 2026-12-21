@@ -195,7 +195,8 @@ public class Main extends Activity {
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; // for tests, never in the published app
         if (debug && getIntent().hasExtra("api")) {
             o.put("api", getIntent().getStringExtra("api")).put("autostart", true).put("key", "boa");
-            o.put("settings", "{\"accepted\":true,\"pt\":false,\"channel\":\"@mychannel\",\"clock\":\"127.0.0.1:8141\"}");
+            String at = getIntent().hasExtra("clock") ? getIntent().getStringExtra("clock") : "127.0.0.1:8141";
+            o.put("settings", new JSONObject().put("accepted", true).put("pt", false).put("channel", "@mychannel").put("clock", at).toString());
         }
         return o;
     }

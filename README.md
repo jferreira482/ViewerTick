@@ -21,7 +21,8 @@ Free, for Windows, Mac and Android. In English and Portuguese. [Português, mais
 | OBS and vMix | Tested with both |
 | Reading YouTube | Used with a real stream |
 | Clock | Tested on a real Ulanzi TC001 with AWTRIX NG, from Windows. AWTRIX 3 only with a pretend clock |
-| Mac and Android apps | New. Built and tried automatically with a pretend stream and clock, **not yet on real devices** |
+| Mac app | Used on a real Mac |
+| Android app | New. Tried automatically on Android 8 and 14, with a pretend stream and both kinds of clock, **not yet on a real phone** |
 
 ## Start
 
@@ -101,7 +102,7 @@ With `-Tests` it also builds `tests\tests.exe`. Start `node tests\fake.js` first
 
 Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS** e do **vMix**, num painel só para si e num relógio **Ulanzi TC001** com o AWTRIX NG ou o AWTRIX 3. Assim já não há sempre alguém a perguntar quantas pessoas estão a ver =) Gratuito, para Windows, Mac e Android.
 
-**É uma versão beta.** O relógio foi testado num Ulanzi TC001 verdadeiro com o AWTRIX NG, a partir do Windows. Com o AWTRIX 3, só com um relógio simulado. As apps de Mac e Android são novas e ainda não foram experimentadas em aparelhos reais.
+**É uma versão beta.** O relógio foi testado num Ulanzi TC001 verdadeiro com o AWTRIX NG, a partir do Windows. Com o AWTRIX 3, só com um relógio simulado. A app de Mac já foi usada num Mac verdadeiro. A de Android é nova e ainda só foi experimentada em telemóveis simulados.
 
 1. Descarregue o ficheiro do seu aparelho em [Releases](https://github.com/jferreira482/ViewerTick/releases):
    - **Windows:** `ViewerTick.exe`. Pode aparecer um aviso, porque o ficheiro não está assinado.

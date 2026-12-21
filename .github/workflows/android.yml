@@ -1,0 +1,30 @@
+# Adds the Android app to a version that is already published. The app is signed on the author's PC and waits in the branch "android-signed".
+# Started by a tag with the name of that version: android-v0.9.3-beta adds ViewerTick.apk to v0.9.3-beta
+name: Add the Android app
+on:
+  push:
+    tags: ["android-v*"]
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: ls "$ANDROID_HOME/platforms/android-34" >/dev/null 2>&1 || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" >/dev/null
+      - run: bash src/android/build.sh
+      - name: Check the signed app
+        run: |
+          V="${GITHUB_REF_NAME#android-v}"; grep -q "versionName=\"$V\"" src/android/AndroidManifest.xml
+          git fetch -q origin android-signed && git show FETCH_HEAD:ViewerTick.apk > ViewerTick.apk
+          "$(ls -d $ANDROID_HOME/build-tools/[0-9]* | grep -v rc | sort -V | tail -1)/apksigner" verify --verbose --print-certs ViewerTick.apk | tee signature.txt
+          grep -qi "SHA-256 digest: 9e185d923392a52bdeb5c957c6ab0cba80829a279ae3bd39f1a6b3ad96e4305b" signature.txt
+          list() { unzip -v "$1" | awk '$7 ~ /^[0-9a-f]{8}$/ {print $7, $8}' | sort; }
+          [ "$(list ViewerTick.apk | wc -l)" -gt 5 ] && diff <(list build/android/unsigned.apk) <(list ViewerTick.apk)
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="${GITHUB_REF_NAME#android-}"
+          gh release upload "$T" ViewerTick.apk && gh release edit "$T" --notes-file .github/release-notes.md
