@@ -119,3 +119,7 @@ Mostra quantas pessoas estão a ver o seu direto do YouTube: na imagem do **OBS*
 **Relógio:** com o AWTRIX NG ou o AWTRIX 3, tem de estar na mesma rede do PC, Mac ou telemóvel. Carregue em **Procurar** e depois em **Testar**.
 
 Não há contas, anúncios nem estatísticas. [Política de privacidade](PRIVACY.md#português).
+
+---
+
+Made by [Spoon Apps](https://ko-fi.com/spoonapps). Questions / Dúvidas: spoonapps.live@gmail.com
