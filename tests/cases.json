@@ -1,0 +1,24 @@
+{
+  "about": "Test cases read by both tests/Tests.cs (Windows) and tests/core.test.js (Mac and Android). Add a case here and both check it. The answers come from tests/fake.js.",
+  "read": [
+    { "name": "channel link", "channel": "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv", "key": "boa", "live": true },
+    { "name": "stream link", "channel": "https://youtube.com/live/LIVE0000001?feature=share", "key": "boa", "live": true },
+    { "name": "watch link", "channel": "https://www.youtube.com/watch?app=desktop&v=LIVE0000001&t=3", "key": "boa", "live": true },
+    { "name": "name with accents", "channel": "cançõesaovivo", "key": "boa", "live": true },
+    { "name": "not live", "channel": "@parado", "key": "boa", "live": false },
+    { "name": "hidden count", "channel": "https://youtu.be/ESCONDIDO01", "key": "boa", "live": true, "hidden": true },
+    { "name": "finished stream", "channel": "https://youtu.be/ACABOU00001", "key": "boa", "live": false }
+  ],
+  "errors": [
+    { "name": "wrong key", "channel": "@omeucanal", "key": "ma", "message": "not valid" },
+    { "name": "daily limit", "channel": "@omeucanal", "key": "quota", "message": "limit" },
+    { "name": "API off", "channel": "@omeucanal", "key": "desligada", "message": "Data API" },
+    { "name": "unknown channel", "channel": "@ninguem", "key": "boa", "message": "not found" },
+    { "name": "odd text", "channel": "the channel", "key": "boa", "message": "stream link" }
+  ],
+  "clockErrors": [
+    { "name": "clock off", "clock": "127.0.0.1:1", "message": "does not answer" },
+    { "name": "bad address", "clock": "a b", "message": "IP" }
+  ],
+  "short": [[0, "0"], [99999, "99999"], [123456, "123K"], [999999, "999K"], [2500000, "2M"]]
+}
