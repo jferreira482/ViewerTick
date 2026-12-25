@@ -107,12 +107,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         web.setValue(false, forKey: "drawsBackground")
         window = NSWindow(contentRect: web.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "ViewerTick"; window.contentView = web; window.delegate = self; window.isReleasedWhenClosed = false
-        window.backgroundColor = NSColor(red: 12 / 255, green: 13 / 255, blue: 16 / 255, alpha: 1)
+        window.backgroundColor = NSColor(red: 8 / 255, green: 9 / 255, blue: 13 / 255, alpha: 1) // "back" in look.js
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentMinSize = NSSize(width: 380, height: 420)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
         let r = Bundle.main.resourceURL!
-        let page = (try? String(contentsOf: r.appendingPathComponent("overlay.html"), encoding: .utf8)) ?? ""
+        let look = (try? String(contentsOf: r.appendingPathComponent("look.js"), encoding: .utf8)) ?? ""
+        let page = ((try? String(contentsOf: r.appendingPathComponent("overlay.html"), encoding: .utf8)) ?? "").replacingOccurrences(of: "/*{LOOK}*/", with: look)
         server.start(port: port, page: page) { ok in
             self.portOk = ok
             self.web.loadFileURL(r.appendingPathComponent("app.html"), allowingReadAccessTo: r)

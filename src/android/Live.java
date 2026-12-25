@@ -25,7 +25,7 @@ public class Live extends Service {
             b = new Notification.Builder(c, "live");
         } else b = new Notification.Builder(c);
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, Main.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return b.setSmallIcon(R.drawable.eye).setColor(0xFFCE2020).setContentTitle(text).setContentIntent(open)
+        return b.setSmallIcon(R.drawable.eye).setColor(0xFFFF3B30).setContentTitle(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).build();
     }
 

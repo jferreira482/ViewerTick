@@ -1,30 +1,41 @@
 <!DOCTYPE html>
 <html lang="en"><meta charset="utf-8"><title>ViewerTick</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:'Segoe UI',system-ui,Arial,sans-serif;color:#fff}
 #box[hidden]{display:none!important}
-#num{font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+/* On the picture: a small LED screen, like the clock */
 .overlay{display:flex;box-sizing:border-box;padding:24px;font-size:56px}
 .overlay[data-size=s]{font-size:40px}.overlay[data-size=l]{font-size:88px}
 .overlay[data-corner=tr]{justify-content:flex-end}.overlay[data-corner=bl]{align-items:flex-end}.overlay[data-corner=br]{justify-content:flex-end;align-items:flex-end}
 .overlay:not([data-corner^=b]){align-items:flex-start}
-.overlay #box{display:flex;align-items:center;gap:.32em;padding:.2em .36em .22em .3em;border-radius:.24em;background:rgba(12,13,16,.84)}
-.overlay #mark{display:flex;flex-direction:column;align-items:center;gap:.1em}
-.overlay svg{width:.99em;height:.77em;display:block}
-.overlay b{font-size:.34em;line-height:1;letter-spacing:.09em;margin-right:-.09em}
-.overlay #text{display:flex;flex-direction:column;gap:.08em}
-.overlay #info{font-size:.3em;line-height:1.1;color:#d4d8e0}
-.panel{background:#0c0d10}.panel #box{height:100%;display:flex;align-items:center;justify-content:center;text-align:center}
-.panel #mark{display:none}.panel #num{font-size:min(34vw,54vh)}
-.panel #info{color:#a9b0bc;font-size:clamp(13px,5vw,22px);margin-top:.6em}
+.overlay #box{display:flex;align-items:center;gap:.28em;padding:.18em .3em .18em .24em;border-radius:.2em;background:#000c;box-shadow:0 0 0 .03em #ffffff22,0 .08em .3em #0008}
+.overlay #mark{display:flex;flex-direction:column;align-items:center;gap:.12em}
+.overlay #eye{width:.86em;height:.67em;display:block}
+.overlay #badge{font:800 .2em ui-monospace,Consolas,monospace;letter-spacing:.14em;background:var(--tally);color:#fff;padding:.18em .4em .14em .5em;border-radius:.25em;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.overlay #text{display:flex;flex-direction:column;gap:.1em}
+.overlay #led{height:1em;display:block}
+.overlay #info{font:600 .26em 'Segoe UI',system-ui,sans-serif;letter-spacing:.04em;color:#d4d8e0;text-transform:uppercase}
+/* Just for you: the frame takes the colour of the state, to read from across the room */
+.panel{background:var(--back);box-sizing:border-box;border:14px solid var(--edge);height:100%}
+.panel[data-state=live],.panel[data-state=test]{border-color:var(--tally)}.panel[data-state=offline],.panel[data-state=nocount],.panel[data-state=wait]{border-color:var(--amber)}
+.panel[data-state=nolink],.panel[data-state=closed]{border-color:var(--bad)}
+.panel #box{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4vh}
+.panel #mark{display:none}.panel #led{height:min(52vh,26vw);max-width:92vw}
+.panel #info{font:800 clamp(14px,4.2vw,30px) ui-monospace,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#e6e9ef}
 </style>
 <body class="{MODE}" data-size="m" data-corner="tl">
-<div id="box" hidden><span id="mark"><svg viewBox="0 0 9 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M2 0h5v1H2zM2 6h5v1H2zM0 2h1v3H0zM8 2h1v3H8zM1 1h1v1H1zM7 1h1v1H7zM1 5h1v1H1zM7 5h1v1H7z"/><path fill="#ff2020" d="M3 2h3v3H3z"/></svg><b>LIVE</b></span><div id="text"><div id="num"></div><div id="info"></div></div></div>
+<div id="box" hidden><span id="mark"><svg id="eye" viewBox="0 0 9 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff" d="M2 0h5v1H2zM2 6h5v1H2zM0 2h1v3H0zM8 2h1v3H8zM1 1h1v1H1zM7 1h1v1H7zM1 5h1v1H1zM7 5h1v1H7z"/><path fill="#ff2020" d="M3 2h3v3H3z"/></svg><b id="badge"></b></span>
+<div id="text"><svg id="led" role="img"></svg><div id="info"></div></div></div>
+<script>
+/*{LOOK}*/
+</script>
 <script>
 const panel=document.body.className==='panel',$=i=>document.getElementById(i);let fails=0,pt=/^pt/i.test(navigator.language);
-const STATE={stopped:['Stopped','Parado'],offline:['Not live','Sem direto'],nocount:['No count from YouTube','O YouTube não mandou número'],nolink:['No connection to YouTube','Sem ligação ao YouTube'],live:['watching on YouTube','a ver no YouTube'],test:['test','teste'],closed:['ViewerTick is closed','O ViewerTick está fechado'],wait:['Connecting','A ligar']};
-function show(n,s){const ok=/^\d+$/.test(n);document.documentElement.lang=pt?'pt-PT':'en';$('num').textContent=ok?Number(n).toLocaleString(pt?'pt-PT':'en'):(panel?'\u2013':'');
-$('info').textContent=(STATE[s]||STATE.closed)[pt?1:0];$('box').hidden=!panel&&!ok}
+for(const k in VT_LOOK.colors)document.documentElement.style.setProperty('--'+k,VT_LOOK.colors[k]);
+const STATE={stopped:'oStopped',offline:'oOffline',nocount:'oNoCount',nolink:'oNoLink',live:'oLive',test:'oTest',closed:'oClosed',wait:'oWait'};
+function show(n,s){const ok=/^\d+$/.test(n),st=STATE[s]?s:'closed',t=ok?Number(n).toLocaleString(pt?'pt-PT':'en'):(panel?'-':'');document.documentElement.lang=pt?'pt-PT':'en';document.body.dataset.state=st;
+VT_LED($('led'),t,ok?'#fff':VT_LOOK.colors.dim);$('led').setAttribute('aria-label',t);$('badge').textContent=VT_L('oBadge',pt);$('info').textContent=VT_L(STATE[st],pt);$('box').hidden=!panel&&!ok}
 async function read(){try{const d=(await(await fetch('/data.json',{cache:'no-store'})).json())[0];fails=0;pt=d.lang==='pt';document.body.dataset.size=d.size;document.body.dataset.corner=d.corner;show(d.viewers,d.state)}catch(e){if(++fails>4)show('','closed')}setTimeout(read,1500)}
 show('','wait');read();
 </script></body></html>

@@ -14,6 +14,6 @@ $o = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $o
 foreach ($v in 0, 1, 1) { $w.Write([uint16]$v) }; $w.Write([uint32]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$p.Length); $w.Write([uint32]22); $w.Write($p)
 [IO.File]::WriteAllBytes("$root\build\icon.ico", $o.ToArray())
 $refs = '/r:System.Net.Http.dll', '/r:System.Web.Extensions.dll', '/r:System.Security.dll'
-& "$fw\csc.exe" /nologo /codepage:65001 /optimize /target:winexe "/win32icon:$root\build\icon.ico" "/win32manifest:$src\app.manifest" "/resource:$src\overlay.html,overlay.html" /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs "/out:$root\ViewerTick.exe" "$src\App.cs" "$src\Core.cs" "$src\Server.cs"
+& "$fw\csc.exe" /nologo /codepage:65001 /optimize /target:winexe "/win32icon:$root\build\icon.ico" "/win32manifest:$src\app.manifest" "/resource:$src\overlay.html,overlay.html" "/resource:$src\shared\look.js,look.js" /r:System.Windows.Forms.dll /r:System.Drawing.dll $refs "/out:$root\ViewerTick.exe" "$src\App.cs" "$src\Core.cs" "$src\Server.cs"
 if ($LASTEXITCODE) { throw 'ViewerTick.exe was not built' }
 if ($Tests) { & "$fw\csc.exe" /nologo /codepage:65001 $refs "/out:$root\tests\tests.exe" "$root\tests\Tests.cs" "$src\Core.cs"; if ($LASTEXITCODE) { throw 'tests.exe was not built' } }

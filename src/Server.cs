@@ -56,7 +56,8 @@ public class Server {
             } catch { }
         }
     }
-    static string Page() {
-        using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("overlay.html"), Encoding.UTF8)) return r.ReadToEnd();
+    static string Page() { return Resource("overlay.html").Replace("/*{LOOK}*/", Resource("look.js")); }
+    public static string Resource(string name) {
+        using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name), Encoding.UTF8)) return r.ReadToEnd();
     }
 }
