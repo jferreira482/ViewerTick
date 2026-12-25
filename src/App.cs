@@ -1,11 +1,14 @@
-// ViewerTick - GPL-3.0. The window.
+// ViewerTick - GPL-3.0. The window. Texts, colours and the LED letters come from src/shared/look.js, built into the program.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -17,9 +20,39 @@ using System.Windows.Forms;
 [assembly: AssemblyVersion("0.9.3.0")]
 [assembly: AssemblyInformationalVersion("0.9.3-beta")]
 
+/// <summary>The look in one place: reads the JSON part of look.js.</summary>
 static class Look {
-    public static readonly Color Back = Color.FromArgb(12, 13, 16), Field = Color.FromArgb(32, 35, 42), Ink = Color.FromArgb(240, 242, 246),
-        Soft = Color.FromArgb(172, 179, 191), Red = Color.FromArgb(206, 32, 32), Bad = Color.FromArgb(255, 165, 155), Blue = Color.FromArgb(150, 185, 255);
+    // Fields are filled in the order they are written: the data first, then the colours that use it
+    static readonly Dictionary<string, object> data = Read(), colors = Part("colors"), texts = Part("texts"), led = Part("led");
+    static Dictionary<string, object> Read() {
+        var s = Server.Resource("look.js");
+        int a = s.IndexOf("window.VT_LOOK = ") + 17, b = s.IndexOf("// ---- end of data ----");
+        return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s.Substring(a, b - a).Trim().TrimEnd(';'));
+    }
+    static Dictionary<string, object> Part(string k) { return (Dictionary<string, object>)data[k]; }
+    public static Color C(string k) { return ColorTranslator.FromHtml((string)colors[k]); }
+    public static string L(string k) { object v; if (!texts.TryGetValue(k, out v)) return k; var l = (IList)v; return (string)l[Lang.Pt ? 1 : 0]; }
+    public static string Glyph(char c) { object v; return led.TryGetValue(c.ToString(), out v) ? (string)v : null; }
+    public static readonly Color Back = C("back"), Card = C("card"), Field = C("field"), Line = C("line"), Edge = C("edge"), Ink = C("ink"), Soft = C("soft"), Dim = C("dim"),
+        Tally = C("tally"), Amber = C("amber"), Bad = C("bad"), Blue = C("blue"), Ok = C("ok");
+    public static GraphicsPath Round(RectangleF r, float d) {
+        var p = new GraphicsPath(); d = Math.Min(d, Math.Min(r.Width, r.Height));
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+    /// <summary>Draws text in 5 x 7 LED dots, centred in the box. Unlit dots are faint, like the clock.</summary>
+    public static void Led(Graphics g, string text, RectangleF box, Color lit) {
+        var cols = 0; foreach (var c in text) { if (Glyph(c == '–' ? '-' : c) != null) cols += 6; else if (char.IsWhiteSpace(c) || c == '.' || c == ',') cols += 2; }
+        cols = Math.Max(1, cols - 1);
+        float u = Math.Min(box.Height / 7f, box.Width / cols), x = box.X + (box.Width - cols * u) / 2, y = box.Y + (box.Height - 7 * u) / 2, r = u * .92f;
+        using (var on = new SolidBrush(lit)) using (var off = new SolidBrush(Color.FromArgb(14, 255, 255, 255))) {
+            foreach (var c0 in text) {
+                var c = c0 == '–' ? '-' : c0; var gl = Glyph(c);
+                if (gl == null) { if (char.IsWhiteSpace(c) || c == '.' || c == ',') x += 2 * u; continue; }
+                for (int i = 0; i < 35; i++) g.FillEllipse(gl[i] == '1' ? on : off, x + (i % 5) * u + (u - r) / 2, y + (i / 5) * u + (u - r) / 2, r, r);
+                x += 6 * u;
+            }
+        }
+    }
 }
 
 /// <summary>Flat button whose disabled text stays readable on a dark window.</summary>
@@ -28,7 +61,80 @@ class Btn : Button {
         base.OnPaint(e);
         if (Enabled) return;
         using (var b = new SolidBrush(BackColor)) e.Graphics.FillRectangle(b, ClientRectangle);
-        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color.FromArgb(128, 134, 146), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color.FromArgb(115, 122, 138), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+/// <summary>The screen at the top: an "on air" frame in the colour of the state, the state, the number in LED dots and the last message.</summary>
+class Hero : Control {
+    public string State = "idle", Pill = "", Number = "–", Info = "", Status = ""; public bool Bad;
+    public Hero() { DoubleBuffered = true; SetStyle(ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); }
+    Color Frame { get { return State == "live" ? Look.Tally : State == "wait" || State == "nocount" ? Look.Amber : State == "error" ? Look.Bad : Look.Edge; } }
+    float S(float v) { return v * DeviceDpi / 96f; }
+    protected override void OnPaint(PaintEventArgs e) {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Look.Back);
+        var r = new RectangleF(S(3), S(3), Width - S(7), Height - S(7));
+        using (var glow = new Pen(Color.FromArgb(50, Frame), S(6))) using (var p = Look.Round(r, S(18))) g.DrawPath(glow, p);
+        using (var b = new SolidBrush(Look.Card)) using (var pen = new Pen(Frame, S(2))) using (var p = Look.Round(r, S(18))) { g.FillPath(b, p); g.DrawPath(pen, p); }
+        // the state
+        using (var f = new Font("Consolas", 9f, FontStyle.Bold)) {
+            var t = Pill.ToUpper(CultureInfo.CurrentCulture); var sz = TextRenderer.MeasureText(t, f);
+            float w = sz.Width + S(34), x = (Width - w) / 2, y = S(14);
+            using (var b = new SolidBrush(Color.FromArgb(255, Frame.R / 4, Frame.G / 4, Frame.B / 4))) using (var p = Look.Round(new RectangleF(x, y, w, S(24)), S(6))) g.FillPath(b, p);
+            using (var b = new SolidBrush(Frame)) g.FillEllipse(b, x + S(10), y + S(7), S(10), S(10));
+            TextRenderer.DrawText(g, t, f, new Point((int)(x + S(26)), (int)(y + S(12) - sz.Height / 2f)), Color.White);
+        }
+        // the number
+        var screen = new RectangleF(S(14), S(46), Width - S(28), S(86));
+        using (var b = new SolidBrush(Color.Black)) using (var p = Look.Round(screen, S(10))) g.FillPath(b, p);
+        var lit = State == "live" && Number.IndexOfAny("0123456789".ToCharArray()) >= 0 ? Color.White : Look.Dim;
+        Look.Led(g, Number, new RectangleF(screen.X + S(10), screen.Y + S(12), screen.Width - S(20), screen.Height - S(24)), lit);
+        // the title and the message
+        var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+        int ty = (int)S(138);
+        if (State != "error") { TextRenderer.DrawText(g, Info, Font, new Rectangle((int)S(14), ty, Width - (int)S(28), (int)S(22)), Look.Soft, flags); ty += (int)S(22); }
+        if (Status != "" && !(State == "live" && !Bad))
+            using (var f = new Font(Font.FontFamily, Bad ? 10f : 9f, Bad ? FontStyle.Bold : FontStyle.Regular))
+                TextRenderer.DrawText(g, Status, f, new Rectangle((int)S(14), ty, Width - (int)S(28), Height - ty - (int)S(8)), Bad ? Look.Bad : Look.Soft, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+    }
+}
+
+/// <summary>A step number that turns into a green tick once the step is filled in.</summary>
+class Step : Control {
+    public int N; bool done; public bool Done { get { return done; } set { done = value; Invalidate(); } }
+    public Step() { DoubleBuffered = true; }
+    protected override void OnPaint(PaintEventArgs e) {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Parent.BackColor);
+        var r = new RectangleF(1, 1, Width - 3, Height - 3);
+        using (var p = Look.Round(r, Height / 3f)) {
+            if (done) using (var b = new SolidBrush(Look.Ok)) g.FillPath(b, p);
+            else using (var pen = new Pen(Color.FromArgb(74, 80, 96), 1)) g.DrawPath(pen, p);
+        }
+        using (var f = new Font("Consolas", 9f, FontStyle.Bold))
+            TextRenderer.DrawText(g, done ? "✓" : N.ToString(), f, ClientRectangle, done ? Color.FromArgb(3, 36, 15) : Look.Ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+/// <summary>The corner of the picture, chosen by clicking one of four squares.</summary>
+class Corners : Control {
+    static readonly string[] All = { "tl", "tr", "bl", "br" };
+    string value = "tl"; public event EventHandler Changed;
+    public string Value { get { return value; } set { this.value = Array.IndexOf(All, value) < 0 ? "tl" : value; Invalidate(); } }
+    public Corners() { DoubleBuffered = true; Cursor = Cursors.Hand; }
+    protected override void OnMouseClick(MouseEventArgs e) { Value = All[(e.Y > Height / 2 ? 2 : 0) + (e.X > Width / 2 ? 1 : 0)]; if (Changed != null) Changed(this, EventArgs.Empty); }
+    protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || base.IsInputKey(k); }
+    protected override void OnKeyDown(KeyEventArgs e) {
+        int i = Array.IndexOf(All, value), n = e.KeyCode == Keys.Left ? i & 2 : e.KeyCode == Keys.Right ? i | 1 : e.KeyCode == Keys.Up ? i & 1 : e.KeyCode == Keys.Down ? i | 2 : i;
+        if (n != i) { Value = All[n]; if (Changed != null) Changed(this, EventArgs.Empty); }
+    }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); } protected override void OnLostFocus(EventArgs e) { Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e) {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Look.Back);
+        var r = new RectangleF(1, 1, Width - 3, Height - 3);
+        using (var b = new SolidBrush(Color.Black)) using (var pen = new Pen(Focused ? Look.Blue : Look.Edge, Focused ? 2 : 1)) using (var p = Look.Round(r, 10)) { g.FillPath(b, p); g.DrawPath(pen, p); }
+        float gap = 5, w = (Width - 3 * gap) / 2f, h = (Height - 3 * gap) / 2f;
+        for (int i = 0; i < 4; i++)
+            using (var b = new SolidBrush(All[i] == value ? Look.Tally : Color.FromArgb(42, 46, 57))) using (var p = Look.Round(new RectangleF(gap + (i % 2) * (w + gap), gap + (i / 2) * (h + gap), w, h), 4)) g.FillPath(b, p);
     }
 }
 
@@ -39,8 +145,10 @@ class App : Form {
     readonly Timer timer = new Timer();
     readonly List<Action> texts = new List<Action>();
     string folder; bool running, busy, onClock, accepted, portTaken; DateTime lastRead;
-    Label num, info, status; TextBox channel, key, clock; CheckBox only; ComboBox size, corner; Btn find, test, go, lang;
-    static readonly string[] Sizes = { "s", "m", "l" }, Corners = { "tl", "tr", "bl", "br" };
+    Hero hero; Label summary; Panel setup, desk; Step s1, s2, s3; TextBox channel, key, clock; CheckBox only; ComboBox size; Corners corners; Btn find, test, go, lang; LinkLabel keyHelp;
+    static readonly string[] Sizes = { "s", "m", "l" };
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
 
     [STAThread] static void Main(string[] a) {
         Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
@@ -48,24 +156,24 @@ class App : Form {
         var app = new App(a);
         if (app.accepted || app.AskConsent()) Application.Run(app);
     }
-    static string T(string en, string pt) { return Lang.T(en, pt); }
+    static string L(string k) { return Look.L(k); }
     int S(int v) { return (int)Math.Round(v * DeviceDpi / 96.0); }
-    void Say(Control c, string en, string pt) { Action f = () => c.Text = T(en, pt); texts.Add(f); f(); }
-    Label Cap(string en, string pt, int y) { var l = new Label { ForeColor = Look.Soft, AutoSize = true, Location = new Point(S(21), S(y)) }; Say(l, en, pt); Controls.Add(l); return l; }
-    TextBox Box(int y, int w) { var t = new TextBox { BackColor = Look.Field, ForeColor = Look.Ink, BorderStyle = BorderStyle.FixedSingle, Location = new Point(S(24), S(y)), Width = S(w) }; Controls.Add(t); return t; }
-    Btn Make(string en, string pt, int x, int y, int w, int h, Color c) {
+    void Say(Control c, string k) { Action f = () => c.Text = L(k); texts.Add(f); f(); }
+    Label Cap(Control parent, string k, int x, int y, Color c, Font f) { var l = new Label { ForeColor = c, AutoSize = true, Location = new Point(S(x), S(y)), BackColor = parent.BackColor }; if (f != null) l.Font = f; Say(l, k); parent.Controls.Add(l); return l; }
+    TextBox Box(Control parent, int x, int y, int w, string hint) {
+        var t = new TextBox { BackColor = Look.Field, ForeColor = Look.Ink, BorderStyle = BorderStyle.FixedSingle, Location = new Point(S(x), S(y)), Width = S(w) };
+        parent.Controls.Add(t); texts.Add(() => { if (t.IsHandleCreated) SendMessage(t.Handle, 0x1501, (IntPtr)1, L(hint)); }); t.HandleCreated += (s, e) => SendMessage(t.Handle, 0x1501, (IntPtr)1, L(hint)); // grey example while empty
+        return t;
+    }
+    Btn Make(Control parent, string k, int x, int y, int w, int h, Color c) {
         var b = new Btn { FlatStyle = FlatStyle.Flat, BackColor = c, ForeColor = Color.White, Location = new Point(S(x), S(y)), Size = new Size(S(w), S(h)), Cursor = Cursors.Hand };
-        b.FlatAppearance.BorderSize = 0; Say(b, en, pt); Controls.Add(b); return b;
+        b.FlatAppearance.BorderSize = c == Look.Field ? 1 : 0; b.FlatAppearance.BorderColor = Look.Line; Say(b, k); parent.Controls.Add(b); return b;
     }
-    ComboBox Pick(int x, int y, string[] en, string[] pt, string nameEn, string namePt) {
-        var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Look.Field, ForeColor = Look.Ink, Location = new Point(S(x), S(y)), Width = S(202) };
-        Action f = () => { int i = Math.Max(0, c.SelectedIndex); c.Items.Clear(); c.Items.AddRange(Lang.Pt ? pt : en); c.SelectedIndex = i; c.AccessibleName = T(nameEn, namePt); };
-        texts.Add(f); f(); Controls.Add(c); return c;
+    LinkLabel Link(Control parent, string k, string url, Point at) {
+        var l = new LinkLabel { AutoSize = true, Location = at, LinkColor = Look.Blue, ActiveLinkColor = Look.Ink, Font = new Font("Segoe UI", 9f), BackColor = parent.BackColor };
+        Say(l, k); l.LinkClicked += (s, e) => { try { Process.Start(url); } catch { } }; parent.Controls.Add(l); return l;
     }
-    LinkLabel Link(Control parent, string en, string pt, string url, Point at) {
-        var l = new LinkLabel { AutoSize = true, Location = at, LinkColor = Look.Blue, ActiveLinkColor = Look.Ink, Font = new Font("Segoe UI", 9f) };
-        Say(l, en, pt); l.LinkClicked += (s, e) => { try { Process.Start(url); } catch { } }; parent.Controls.Add(l); return l;
-    }
+    Step StepAt(Control parent, int n, int x, int y) { var s = new Step { N = n, Location = new Point(S(x), S(y)), Size = new Size(S(22), S(22)) }; parent.Controls.Add(s); return s; }
 
     App(string[] a) {
         folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ViewerTick");
@@ -76,36 +184,53 @@ class App : Form {
             if (a[i] == "--lang") Lang.Pt = a[i + 1] == "pt";
         }
         Text = "ViewerTick"; BackColor = Look.Back; ForeColor = Look.Ink; Font = new Font("Segoe UI", 10f); AutoScaleMode = AutoScaleMode.None;
-        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(S(460), S(618));
+        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(S(460), S(690));
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        var mono = new Font("Consolas", 9f, FontStyle.Bold);
 
-        lang = Make("Português", "English", 350, 12, 86, 28, Look.Field); lang.Font = new Font("Segoe UI", 9f);
-        num = new Label { Text = "–", Font = new Font("Segoe UI Semibold", 48f), TextAlign = ContentAlignment.MiddleCenter, Location = new Point(0, S(24)), Size = new Size(ClientSize.Width, S(84)) }; Controls.Add(num);
-        info = new Label { ForeColor = Look.Soft, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true, UseMnemonic = false, Location = new Point(S(24), S(108)), Size = new Size(S(412), S(24)) }; Controls.Add(info);
-        Cap("YouTube channel (@mychannel) or stream link", "Canal do YouTube (@omeucanal) ou link do direto", 144); channel = Box(166, 412);
-        Cap("YouTube key", "Chave do YouTube", 202); key = Box(224, 412); key.UseSystemPasswordChar = true;
-        Link(this, "How to get one, free", "Como criar uma, grátis", Home + "#youtube-key", new Point(S(150), S(204)));
-        Cap("Clock IP address (optional)", "Endereço IP do relógio (opcional)", 260); clock = Box(282, 190);
-        find = Make("Find", "Procurar", 224, 278, 96, 32, Look.Field); test = Make("Test", "Testar", 330, 278, 106, 32, Look.Field);
-        only = new CheckBox { AutoSize = true, Location = new Point(S(24), S(320)) }; Say(only, "While live, the clock shows only this number", "Durante o direto, o relógio mostra só este número"); Controls.Add(only);
-        Cap("Number in OBS, vMix and similar", "Número no OBS, no vMix e parecidos", 354);
-        size = Pick(24, 378, new[] { "Small", "Medium", "Large" }, new[] { "Pequeno", "Médio", "Grande" }, "Size", "Tamanho");
-        corner = Pick(234, 378, new[] { "Top left", "Top right", "Bottom left", "Bottom right" }, new[] { "Em cima, à esquerda", "Em cima, à direita", "Em baixo, à esquerda", "Em baixo, à direita" }, "Corner", "Canto");
-        var overlay = Make("Copy link for the picture", "Copiar link para a imagem", 24, 414, 202, 34, Look.Field); var panel = Make("Copy link just for me", "Copiar link só para mim", 234, 414, 202, 34, Look.Field);
-        go = Make("Start", "Começar", 24, 464, 412, 44, Look.Red); go.Font = new Font("Segoe UI Semibold", 12f); texts.Add(() => go.Text = running ? T("Stop", "Parar") : T("Start", "Começar"));
-        status = new Label { ForeColor = Look.Soft, UseMnemonic = false, Location = new Point(S(21), S(516)), Size = new Size(S(418), S(62)) }; Controls.Add(status);
-        var l1 = Link(this, "Privacy", "Privacidade", Home + "/blob/main/PRIVACY.md", new Point(S(21), S(588)));
-        Link(this, "YouTube Terms", "Termos do YouTube", "https://www.youtube.com/t/terms", new Point(S(112), S(588)));
-        Link(this, "New versions", "Versões novas", Home + "/releases", new Point(S(242), S(588)));
-        Link(this, "Buy me a coffee", "Pagar um café", Coffee, new Point(S(342), S(588)));
-        texts.Add(() => { channel.AccessibleName = T("Channel or stream link", "Canal ou link do direto"); key.AccessibleName = T("YouTube key", "Chave do YouTube"); clock.AccessibleName = T("Clock IP address", "Endereço IP do relógio"); });
+        var brand = new Label { Text = "V I E W E R T I C K", Font = mono, AutoSize = true, Location = new Point(S(22), S(18)) }; Controls.Add(brand);
+        lang = Make(this, "lang", 350, 12, 86, 28, Look.Field); lang.Font = new Font("Segoe UI", 9f);
+        hero = new Hero { Location = new Point(S(22), S(48)), Size = new Size(S(416), S(208)), Font = new Font("Segoe UI", 10f) }; Controls.Add(hero);
+        go = Make(this, "start", 24, 266, 412, 48, Look.Tally); go.Font = new Font("Segoe UI Semibold", 12f); texts.Add(() => go.Text = running ? L("stop") : L("start"));
+        summary = new Label { ForeColor = Look.Soft, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true, UseMnemonic = false, Location = new Point(S(24), S(322)), Size = new Size(S(412), S(24)), Visible = false }; Controls.Add(summary);
+
+        // Setup, in three steps
+        setup = new Panel { BackColor = Look.Card, Location = new Point(S(24), S(324)), Size = new Size(S(412), S(220)) }; Controls.Add(setup);
+        s1 = StepAt(setup, 1, 12, 12); Cap(setup, "stepKey", 40, 12, Look.Soft, null);
+        keyHelp = Link(setup, "keyHelp", Home + "#youtube-key", new Point(S(200), S(13)));
+        key = Box(setup, 12, 38, 388, "keyHint"); key.UseSystemPasswordChar = true;
+        s2 = StepAt(setup, 2, 12, 76); Cap(setup, "stepChannel", 40, 76, Look.Soft, null);
+        channel = Box(setup, 12, 102, 388, "channelHint");
+        s3 = StepAt(setup, 3, 12, 140); Cap(setup, "stepClock", 40, 140, Look.Soft, null);
+        clock = Box(setup, 12, 166, 186, "clockHint");
+        find = Make(setup, "find", 206, 163, 94, 30, Look.Field); test = Make(setup, "test", 306, 163, 94, 30, Look.Field);
+        only = new CheckBox { AutoSize = true, Location = new Point(S(12), S(196)), BackColor = Look.Card, Font = new Font("Segoe UI", 9f) }; Say(only, "only"); setup.Controls.Add(only);
+
+        // The picture for OBS and vMix
+        desk = new Panel { BackColor = Look.Back, Location = new Point(S(24), S(556)), Size = new Size(S(412), S(130)) }; Controls.Add(desk);
+        Cap(desk, "pictureWin", 0, 0, Look.Soft, mono);
+        size = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Look.Field, ForeColor = Look.Ink, Location = new Point(0, S(22)), Width = S(316) };
+        Action sizes = () => { int i = Math.Max(0, size.SelectedIndex); size.Items.Clear(); size.Items.AddRange(new object[] { L("small"), L("medium"), L("large") }); size.SelectedIndex = i; size.AccessibleName = L("size"); };
+        texts.Add(sizes); sizes();
+        desk.Controls.Add(size);
+        corners = new Corners { Location = new Point(S(326), S(20)), Size = new Size(S(86), S(32)), TabStop = true }; texts.Add(() => corners.AccessibleName = L("corner")); desk.Controls.Add(corners);
+        var overlay = Make(desk, "copyPicture", 0, 60, 202, 34, Look.Field); var panel = Make(desk, "copyPanel", 210, 60, 202, 34, Look.Field);
+        Link(desk, "privacy", Home + "/blob/main/PRIVACY.md", new Point(0, S(104)));
+        Link(desk, "terms", "https://www.youtube.com/t/terms", new Point(S(90), S(104)));
+        Link(desk, "releases", Home + "/releases", new Point(S(220), S(104)));
+        Link(desk, "coffee", Coffee, new Point(S(320), S(104)));
+        texts.Add(() => {
+            channel.AccessibleName = L("stepChannel"); key.AccessibleName = L("stepKey"); clock.AccessibleName = L("stepClock");
+            keyHelp.Left = setup.Width - S(12) - keyHelp.PreferredWidth;
+        });
 
         size.SelectedIndex = 1; Load_();
         portTaken = !server.Start(); overlay.Enabled = panel.Enabled = !portTaken;
-        size.SelectedIndexChanged += (s, e) => Place(); corner.SelectedIndexChanged += (s, e) => Place(); Place();
+        size.SelectedIndexChanged += (s, e) => Place(); corners.Changed += (s, e) => Place(); Place();
+        foreach (var t in new[] { key, channel, clock }) t.TextChanged += (s, e) => Steps();
         lang.Click += (s, e) => { Lang.Pt = !Lang.Pt; Retext(); };
-        overlay.Click += (s, e) => Copy("overlay", T("Link copied. In OBS add a Browser source, in vMix a Web Browser input. Use the size of your video, for example 1920 x 1080.", "Link copiado. No OBS junte uma fonte Browser, no vMix um input Web Browser. Use o tamanho do seu vídeo, por exemplo 1920 x 1080."));
-        panel.Click += (s, e) => Copy("panel", T("Link copied. In OBS use Docks, Custom Browser Docks. Only you see this number.", "Link copiado. No OBS use Docas, Docas de browser personalizadas. Só você vê este número."));
+        overlay.Click += (s, e) => Copy("overlay", L("copiedPictureWin"));
+        panel.Click += (s, e) => Copy("panel", L("copiedPanel"));
         go.Click += async (s, e) => { if (running) await Stop(); else await Begin(); };
         test.Click += async (s, e) => await Try();
         find.Click += async (s, e) => await Search();
@@ -122,38 +247,50 @@ class App : Form {
 
     void Retext() {
         foreach (var f in texts) f();
-        if (running) { timer.Stop(); var again = Round(); return; } // refreshes every text at once
+        Lock_();
+        if (running) { timer.Stop(); var again = Round(); GC.KeepAlive(again); return; } // refreshes every text at once
         Idle();
-        if (portTaken) Tell(T("ViewerTick, or another program on the same port, is already open. Close it so OBS and vMix get the number from here.", "O ViewerTick, ou outro programa na mesma porta, já está aberto. Feche-o para o OBS e o vMix receberem o número daqui."), true);
-        else Tell(T("Fill in the channel and the key, then press Start.", "Preencha o canal e a chave e carregue em Começar."), false);
+        if (portTaken) Tell(L("portTakenWin"), true);
+        else Tell(L("fillIn"), false);
     }
-    void Idle() { num.Text = "–"; info.Text = T("people watching on YouTube", "pessoas a ver no YouTube"); }
-    void Tell(string t, bool bad) { status.Text = t; status.ForeColor = bad ? Look.Bad : Look.Soft; }
-    void Place() { if (size.SelectedIndex >= 0) server.Size = Sizes[size.SelectedIndex]; if (corner.SelectedIndex >= 0) server.Corner = Corners[corner.SelectedIndex]; }
+    /// <summary>What the app is doing, next to the number: idle, wait, live, nocount, error or stopped.</summary>
+    void State(string k, string pill) { hero.State = k; hero.Pill = pill; hero.Invalidate(); }
+    void Number(string n, string info) { hero.Number = n; hero.Info = info; hero.Invalidate(); }
+    void Idle() { Number("–", L("watching")); State("idle", L("stIdle")); }
+    void Tell(string t, bool bad) { hero.Status = t; hero.Bad = bad; hero.Invalidate(); }
+    void Steps() { s1.Done = key.Text.Trim().Length >= 30; s2.Done = channel.Text.Trim() != ""; s3.Done = clock.Text.Trim() != ""; }
+    void Place() { if (size.SelectedIndex >= 0) server.Size = Sizes[size.SelectedIndex]; server.Corner = corners.Value; }
     void Take() { core.Channel = channel.Text.Trim(); core.Key = key.Text.Trim(); core.Clock = clock.Text.Trim(); }
-    void Lock_() { channel.Enabled = key.Enabled = clock.Enabled = find.Enabled = test.Enabled = !running; go.Text = running ? T("Stop", "Parar") : T("Start", "Começar"); go.BackColor = running ? Look.Field : Look.Red; }
-    void Copy(string page, string done) { try { Clipboard.SetText(Server.Link(page)); Tell(done, false); } catch { Tell(T("Could not copy. The link is ", "Não consegui copiar. O link é ") + Server.Link(page), true); } }
+    void Lock_() {
+        channel.Enabled = key.Enabled = clock.Enabled = find.Enabled = test.Enabled = !running;
+        go.Text = running ? L("stop") : L("start"); go.BackColor = running ? Look.Field : Look.Tally; go.FlatAppearance.BorderSize = running ? 1 : 0;
+        // while live the setup folds away and the number has the room
+        setup.Visible = !running; summary.Visible = running; desk.Top = running ? S(356) : S(556);
+        summary.Text = L("summary") + (channel.Text.Trim() == "" ? "–" : channel.Text.Trim()) + (clock.Text.Trim() == "" ? "" : L("summaryClock") + clock.Text.Trim());
+        Steps();
+    }
+    void Copy(string page, string done) { try { Clipboard.SetText(Server.Link(page)); Tell(done, false); } catch { Tell(L("notCopied") + Server.Link(page), true); } }
 
     async Task Try() {
         Take(); test.Enabled = false; server.Test("123", 60);
         try {
-            if (core.Clock == "") Tell(T("OBS and vMix show 123 for one minute.", "O OBS e o vMix mostram 123 durante um minuto."), false);
-            else { await core.Show("123", false); onClock = true; Tell(T("Sent 123 to the clock, OBS and vMix.", "Enviei 123 para o relógio, o OBS e o vMix."), false); }
+            if (core.Clock == "") Tell(L("testWin"), false);
+            else { await core.Show("123", false); onClock = true; Tell(L("sentWin"), false); }
         } catch (Notice x) { Tell(x.Message, true); }
         test.Enabled = !running;
     }
     async Task Search() {
-        find.Enabled = false; Tell(T("Looking for the clock on your network…", "A procurar o relógio na sua rede…"), false);
+        find.Enabled = false; Tell(L("looking"), false);
         var l = await Core.Find(Core.Neighbours()); find.Enabled = !running;
-        if (l.Count == 0) { Tell(T("Clock not found. Type the IP address it shows when it starts.", "Não encontrei o relógio. Escreva o IP que ele mostra ao ligar."), true); return; }
-        clock.Text = l[0]; Tell(T("Found: ", "Encontrei: ") + string.Join(", ", l), false);
+        if (l.Count == 0) { Tell(L("notFound"), true); return; }
+        clock.Text = l[0]; Tell(L("found") + string.Join(", ", l), false);
     }
     async Task Begin() {
         Take();
-        if (core.Channel == "" || core.Key == "") { Tell(T("The channel or the key is missing.", "Falta o canal ou a chave."), true); return; }
-        Save(); core.Reset(); lastRead = DateTime.UtcNow; running = true; Lock_(); Tell(T("Connecting…", "A ligar…"), false); await Round();
+        if (core.Channel == "" || core.Key == "") { State("error", L("stError")); Tell(L("missing"), true); return; }
+        Save(); core.Reset(); lastRead = DateTime.UtcNow; running = true; Lock_(); Tell(L("stConnecting"), false); State("wait", L("stConnecting")); await Round();
     }
-    async Task Stop() { running = false; timer.Stop(); server.Set("", "stopped"); Lock_(); Idle(); Tell(T("Stopped.", "Parado."), false); await Wipe(); }
+    async Task Stop() { running = false; timer.Stop(); server.Set("", "stopped"); Lock_(); Idle(); Tell(L("stopped"), false); State("stopped", L("stStopped")); await Wipe(); }
     async Task Wipe() { if (!onClock) return; onClock = false; try { await core.Clear(); } catch { } }
     async Task ToClock(string t) { if (core.Clock == "") return; await core.Show(t, only.Checked); onClock = true; if (!running) await Wipe(); }
 
@@ -164,25 +301,24 @@ class App : Form {
             var r = await core.Read(); if (!running) return;
             lastRead = DateTime.UtcNow; var h = DateTime.Now.ToString("HH:mm");
             if (!r.Live) {
-                server.Set("", "offline"); num.Text = "–"; info.Text = T("not live now", "sem direto agora");
-                Tell(T("Waiting for the stream to start. Last checked at ", "À espera que o direto comece. Última verificação às ") + h + ".", false); await Wipe();
+                server.Set("", "offline"); Number("–", L("notLive")); State("wait", L("stWaiting"));
+                Tell(L("waitingChecked") + h + ".", false); await Wipe();
             } else {
-                wait = 30; info.Text = r.Title == "" ? T("people watching on YouTube", "pessoas a ver no YouTube") : r.Title;
+                wait = 30; var title = r.Title == "" ? L("watching") : r.Title;
                 if (r.Viewers == null) {
-                    server.Set("", "nocount"); num.Text = "--";
-                    Tell(T("Live, but YouTube sent no number. Either nobody is watching yet or the count is hidden.", "Em direto, mas o YouTube não mandou número. Ou ninguém está a ver, ou a contagem está escondida."), false);
-                    await ToClock("--");
+                    server.Set("", "nocount"); Number("--", title); State("nocount", L("stNoCount"));
+                    Tell(L("liveNoCount"), false); await ToClock("--");
                 } else {
-                    server.Set(r.Viewers.Value.ToString(), "live"); num.Text = r.Viewers.Value.ToString("N0", CultureInfo.GetCultureInfo(Lang.Pt ? "pt-PT" : "en-US"));
-                    Tell(T("Live. Updated at ", "Em direto. Atualizado às ") + h + ".", false); await ToClock(Core.Short(r.Viewers.Value));
+                    server.Set(r.Viewers.Value.ToString(), "live"); Number(r.Viewers.Value.ToString("N0", CultureInfo.GetCultureInfo(Lang.Pt ? "pt-PT" : "en-US")), title); State("live", L("stLive") + h);
+                    Tell(L("liveUpdated") + h + ".", false); await ToClock(Core.Short(r.Viewers.Value));
                 }
             }
-        } catch (Notice x) { if (running) Tell(x.Message, true); }
-        catch (Exception x) { if (running) Tell(T("Error: ", "Erro: ") + x.Message, true); }
+        } catch (Notice x) { if (running) { Tell(x.Message, true); State("error", L("stError")); } }
+        catch (Exception x) { if (running) { Tell(L("error") + x.Message, true); State("error", L("stError")); } }
         finally {
             busy = false;
             if (running) {
-                if (DateTime.UtcNow - lastRead > TimeSpan.FromMinutes(3)) { server.Set("", "nolink"); num.Text = "–"; } // never leave an old number on air
+                if (DateTime.UtcNow - lastRead > TimeSpan.FromMinutes(3)) { server.Set("", "nolink"); Number("–", L("watching")); State("error", L("stNoLink")); } // never leave an old number on air
                 timer.Interval = wait * 1000; timer.Start();
             }
         }
@@ -191,15 +327,13 @@ class App : Form {
     /// <summary>YouTube requires users to agree to a privacy policy before they use the program.</summary>
     bool AskConsent() {
         using (var f = new Form { Text = "ViewerTick", BackColor = Look.Back, ForeColor = Look.Ink, Font = Font, AutoScaleMode = AutoScaleMode.None, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(S(480), S(336)), Icon = Icon }) {
-            f.Controls.Add(new Label { Text = T("Before you start", "Antes de começar"), Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(S(21), S(18)) });
-            f.Controls.Add(new Label { Location = new Point(S(24), S(58)), Size = new Size(S(432), S(176)), Text = T(
-                "ViewerTick uses YouTube API Services to read how many people are watching a stream.\n\nIt sends YouTube your key and the channel or stream you type. Your settings stay on this PC, with the key encrypted. There are no accounts, adverts or statistics, and nothing is sent to the author.\n\nBy using ViewerTick you agree to its privacy policy and to the YouTube Terms of Service.",
-                "O ViewerTick usa os YouTube API Services para saber quantas pessoas estão a ver um direto.\n\nEnvia ao YouTube a sua chave e o canal ou direto que escrever. As definições ficam neste PC, com a chave encriptada. Não há contas, anúncios nem estatísticas, e nada é enviado ao autor.\n\nAo usar o ViewerTick, aceita a política de privacidade dele e os Termos de Serviço do YouTube.") });
-            Link(f, "ViewerTick privacy", "Privacidade do ViewerTick", Home + "/blob/main/PRIVACY.md", new Point(S(21), S(240)));
-            Link(f, "YouTube Terms", "Termos do YouTube", "https://www.youtube.com/t/terms", new Point(S(190), S(240)));
-            Link(f, "Google Privacy", "Privacidade da Google", "https://policies.google.com/privacy", new Point(S(320), S(240)));
-            var ok = new Btn { Text = T("I agree", "Aceito"), DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, BackColor = Look.Red, ForeColor = Color.White, Location = new Point(S(24), S(280)), Size = new Size(S(280), S(38)) }; ok.FlatAppearance.BorderSize = 0;
-            var no = new Btn { Text = T("Close", "Fechar"), DialogResult = DialogResult.Cancel, FlatStyle = FlatStyle.Flat, BackColor = Look.Field, ForeColor = Color.White, Location = new Point(S(316), S(280)), Size = new Size(S(140), S(38)) }; no.FlatAppearance.BorderSize = 0;
+            f.Controls.Add(new Label { Text = L("consentTitle"), Font = new Font("Segoe UI Semibold", 15f), AutoSize = true, Location = new Point(S(21), S(18)) });
+            f.Controls.Add(new Label { Location = new Point(S(24), S(58)), Size = new Size(S(432), S(176)), Text = L("consent1") + "\n\n" + L("consent2") + "\n\n" + L("consent3") });
+            Link(f, "privacyFull", Home + "/blob/main/PRIVACY.md", new Point(S(21), S(240)));
+            Link(f, "terms", "https://www.youtube.com/t/terms", new Point(S(190), S(240)));
+            Link(f, "google", "https://policies.google.com/privacy", new Point(S(320), S(240)));
+            var ok = new Btn { Text = L("agree"), DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, BackColor = Look.Tally, ForeColor = Color.White, Location = new Point(S(24), S(280)), Size = new Size(S(280), S(38)) }; ok.FlatAppearance.BorderSize = 0;
+            var no = new Btn { Text = L("close"), DialogResult = DialogResult.Cancel, FlatStyle = FlatStyle.Flat, BackColor = Look.Field, ForeColor = Color.White, Location = new Point(S(316), S(280)), Size = new Size(S(140), S(38)) }; no.FlatAppearance.BorderSize = 0;
             f.Controls.Add(ok); f.Controls.Add(no); f.CancelButton = no;
             accepted = f.ShowDialog() == DialogResult.OK;
         }
@@ -207,12 +341,13 @@ class App : Form {
         return accepted;
     }
 
+    static readonly string[] CornerNames = { "tl", "tr", "bl", "br" };
     string SettingsFile { get { return Path.Combine(folder, "settings.json"); } }
     void Save() {
         try {
             Directory.CreateDirectory(folder); var k = key.Text.Trim();
             File.WriteAllText(SettingsFile, new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
-                { "accepted", accepted }, { "pt", Lang.Pt }, { "channel", channel.Text.Trim() }, { "clock", clock.Text.Trim() }, { "only", only.Checked }, { "size", size.SelectedIndex }, { "corner", corner.SelectedIndex },
+                { "accepted", accepted }, { "pt", Lang.Pt }, { "channel", channel.Text.Trim() }, { "clock", clock.Text.Trim() }, { "only", only.Checked }, { "size", size.SelectedIndex }, { "corner", Array.IndexOf(CornerNames, corners.Value) },
                 { "key", k == "" ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(k), null, DataProtectionScope.CurrentUser)) } }));
         } catch { }
     }
@@ -221,7 +356,7 @@ class App : Form {
             if (!File.Exists(SettingsFile)) return;
             var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(SettingsFile));
             accepted = (bool)d["accepted"]; Lang.Pt = (bool)d["pt"]; channel.Text = (string)d["channel"]; clock.Text = (string)d["clock"]; only.Checked = (bool)d["only"];
-            size.SelectedIndex = Math.Max(0, Math.Min(2, (int)d["size"])); corner.SelectedIndex = Math.Max(0, Math.Min(3, (int)d["corner"]));
+            size.SelectedIndex = Math.Max(0, Math.Min(2, (int)d["size"])); corners.Value = CornerNames[Math.Max(0, Math.Min(3, (int)d["corner"]))];
             var k = (string)d["key"]; if (k != "") key.Text = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(k), null, DataProtectionScope.CurrentUser));
         } catch { }
     }
