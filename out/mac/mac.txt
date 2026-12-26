@@ -1,0 +1,13 @@
+[{"viewers":"137","state":"live","size":"l","corner":"br","lang":"en"}]
+ok    number reaches OBS
+ok    overlay page
+ok    panel page
+ok    other pages refused
+ok    closed to the network
+ok    number on the clock
+[{"viewers":"138","state":"live","size":"l","corner":"br","lang":"en"}]
+ok    number moves on
+ok    closes
+ok    number leaves the clock
+POST /api/custom?name=viewertick {"draw":[{"dl":[2,0,6,0,"#FFFFFF"]},{"dl":[2,6,6,6,"#FFFFFF"]},{"dl":[0,2,0,4,"#FFFFFF"]},{"dl":[8,2,8,4,"#FFFFFF"]},{"dp":[1,1,"#FFFFFF"]},{"dp":[7,1,"#FFFFFF"]},{"dp":[1,5,"#FFFFFF"]},{"dp":[7,5,"#FFFFFF"]},{"df":[3,2,3,3,"#FF2020"]},{"dt":[15,1,"138","#FFFFFF"]}],"duration":8,"lifetime":150}
+POST /api/custom?name=viewertick ok    key not in the settings file
