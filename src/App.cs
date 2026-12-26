@@ -17,8 +17,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ViewerTick")]
 [assembly: AssemblyProduct("ViewerTick")]
-[assembly: AssemblyVersion("0.9.3.0")]
-[assembly: AssemblyInformationalVersion("0.9.3-beta")]
+[assembly: AssemblyVersion("0.9.4.0")]
+[assembly: AssemblyInformationalVersion("0.9.4-beta")]
 
 /// <summary>The look in one place: reads the JSON part of look.js.</summary>
 static class Look {
