@@ -1,0 +1,30 @@
+# Builds and tests ViewerTick.exe from the branch "windows-test" and puts it in the pre-release "windows-test", to try before a real release
+name: Windows test build
+on:
+  push:
+    branches: [windows-test]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File src\build.ps1 -Tests
+          if (-not (Test-Path ViewerTick.exe)) { throw 'ViewerTick.exe was not built' }
+          Start-Process node -ArgumentList 'fake.js','60000' -WorkingDirectory tests -WindowStyle Hidden
+          Start-Sleep 3
+          & .\tests\tests.exe
+          if ($LASTEXITCODE) { throw 'Tests failed' }
+          node tests\core.test.js
+          if ($LASTEXITCODE) { throw 'Tests of the shared logic failed' }
+      - name: Put it in the pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-test --yes --cleanup-tag || true
+          gh release create windows-test ViewerTick.exe --prerelease --target "$GITHUB_SHA" --title "Windows test build (not a release)" --notes "Built from $GITHUB_SHA to try before a real release."
