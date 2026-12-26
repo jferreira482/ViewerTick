@@ -10,9 +10,9 @@ No more "how many people are watching?" every five minutes =)
 
 Free, for Windows, Mac and Android. In English and Portuguese. [Português, mais abaixo](#português).
 
-<p><img src="docs/window.png" width="420" alt="ViewerTick window with 139 people watching, the channel, the key, the clock and the OBS and vMix options"></p>
+<p><img src="docs/window.png" width="420" alt="ViewerTick window live: 139 people watching, in LED dots inside a red on-air frame, with the OBS and vMix options below"></p>
 
-<p><img src="docs/overlay.png" width="420" alt="The number as it appears on the picture: a pixel eye, the word LIVE and 139 watching on YouTube"></p>
+<p><img src="docs/overlay.png" width="420" alt="The number as it appears on the picture: a pixel eye, the word LIVE and 139 in LED dots, watching on YouTube"></p>
 
 **This is a beta.** What has been checked so far:
 
