@@ -1,4 +1,4 @@
-# Builds and tries the Mac and Android apps. Runs when something is pushed to the branch "test"; results go to the branch "test-results"
+# Builds and tries the Mac and Android apps, and the screens in a browser. Runs when something is pushed to the branch "test"; results go to the branch "test-results"
 name: Try the Mac and Android apps
 on:
   push:
@@ -62,9 +62,20 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "android-${{ matrix.api }}", path: build/out }
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: (cd tests && node fake.js 300000 &) && sleep 1 && node tests/core.test.js && node tests/visual.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: build/visual }
   results:
     if: always()
-    needs: [mac, android]
+    needs: [mac, android, screens]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
